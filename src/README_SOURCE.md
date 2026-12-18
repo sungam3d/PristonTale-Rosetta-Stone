@@ -1,4 +1,4 @@
-# PristonTale - Rosetta Stone: source code (v1.5.0)
+# PristonTale - Rosetta Stone: source code (v1.6.0)
 
 Everything needed to rebuild the release:
 - the converter, in C# (shipped) and in Python (reference);
@@ -69,6 +69,9 @@ The 3ds Max scripts need no build step. `PT_ASE_Importer.ms` compiles `PT_ASE_Re
 | Whole client → readable → `--to-game`, vs the client's own files; C# texture decode vs Python | `scripts\roundtrip_client.py` | textures, sounds, music, text byte-identical apart from what the game can't read as shipped; .inx apart from folder-name case / old 120-byte layout |
 | Hand-made edited files (RLE / ID / grey TGAs, top-down / gapped / bitfield BMPs, waves with LIST / extensible / 18-byte fmt, UTF-16 .ini) → `--to-game`, read the way the game's loaders read | `scripts\check_to_game.py` | the game reads the right pixels and samples |
 | The developers' 2012 map `.ase` → `.smd` (`--ase2smd`), vs the game's own builds, section by section | `scripts\check_ase2smd.py` | 31/41 exact up to float steps; positions, faces, areas, lights exact (village-2 is another version) |
+| The 65535-vertex limit: every map `.ase` against an earlier `smd2ase.exe` (`--old`), merged against unmerged, a map split until it is over, one that cannot fit | `scripts\check_vertex_limit.py` | 946 files: same bytes for every map that fits; merging changes no face; too big = refused, nothing written |
+| Export to `.smd` from 3ds Max and Blender (map, monster, item, moving prop), vs ENCODE of the exported `.ase` and the original | `scripts\export_smd_test.py` | same bytes as ENCODE; same faces, skin, lights; motion ≤ 0.04 units |
+| The window's output layout (a file gives that file, a folder that folder), and back to the game | `scripts\as_dropped_test.py` | same files in the same folders; ENCODE gives the same bytes as from the game's layout |
 | The developers' 2012 model `.ase` → `.smd` + `.smb` (`--ase2model`), object by object | `scripts\check_ase2model.py` | 337: positions, faces, UVs, keys, materials exact; 182 byte-equal (the rest: older normal form) |
 | Every client map: decode → encode → compared as geometry | `scripts\roundtrip_maps.py` (+ `check_ase2smd_geo.py`, `diag_roundtrip_map.py`) | every face, winding, colour, normal, light back; 29/61 identical |
 | Client models: decode → encode → decode | `scripts\stable_models.py` (`roundtrip_models.py` object by object) | same `.ase` apart from a merged `.smb`'s last key (1 tick) |

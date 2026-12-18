@@ -102,7 +102,8 @@ Just want to try it? <b>Scripting → Run Script…</b> → <code>PT_ASE_Importe
 <ol class="steps">
   <li>Double-click <b>PT_RosettaStone.exe</b>.</li>
   <li>Choose an <b>Output folder</b> (or keep the one shown).</li>
-  <li>Drag an <code>.smd</code> file, a folder, or the whole game folder onto the <b>Decode</b> box (top left). A single file converts straight away.</li>
+  <li>Drag an <code>.smd</code> file, a folder, or the whole game folder onto the <b>Decode</b> box (top left). A single file converts straight away.
+      The output is what you dropped: a file gives that one file, a folder gives that folder with its subfolders.</li>
   <li>For a folder, the window shows how many files it found and how long it will take. Tick
       <b>I understand, continue</b> and click <b>Convert</b>.</li>
   <li>Click <b>Open</b> to see the results.</li>
@@ -128,8 +129,8 @@ Just want to try it? <b>Scripting → Run Script…</b> → <code>PT_ASE_Importe
 <h3>Converter options</h3>
 <div class="table-wrap"><table>
   <tr><th>Option</th><th>What it does</th></tr>
-  <tr><td>Copy + decrypt textures</td><td>The game's textures are scrambled. This writes readable copies into a <code>textures</code>
-      folder in the output folder. <b>Leave it ticked.</b></td></tr>
+  <tr><td>Copy + decrypt textures</td><td>The game's textures are scrambled. This writes readable copies of the ones in the folder
+      you dropped. <b>Leave it ticked.</b></td></tr>
   <tr><td>Baked vertex lighting</td><td>Keeps the game's lighting and shadows on maps. Leave it ticked: ENCODE gives the map exactly this lighting back.</td></tr>
   <tr><td>Stage lights</td><td>Writes a map's light points (lamps, fires) as lights.</td></tr>
   <tr><td>Split maps into separate objects</td><td>Cuts a map into separate objects (buildings, trees, terrain…), close to
@@ -137,15 +138,16 @@ Just want to try it? <b>Scripting → Run Script…</b> → <code>PT_ASE_Importe
   <tr><td>Collision walls</td><td>The invisible walls of a map: <i>separate object</i> (easy to hide), <i>keep in mesh</i>, or <i>remove</i>.</td></tr>
   <tr><td>Also save the model info for the server</td><td>Only for the whole game folder (below): a <code>_server</code> copy of the model info in the game's Korean code page.</td></tr>
 </table></div>
-<div class="note"><b>Keep the output folder together.</b> The <code>.ase</code> files need the <code>textures</code> folder.
-Player armour and heads also need their class animation file (<code>m1_motions.ase</code> … <code>m8_motions.ase</code>),
-which the converter writes into the same folder.</div>
+<div class="note"><b>Keep the output folder together.</b> The <code>.ase</code> files use the textures next to them, or the
+game's own when you dropped a single file. Player armour and heads also need their class animation file
+(<code>m1_motions.ase</code> … <code>m8_motions.ase</code>), which the converter writes into the same folder when you drop
+the folder; with a single file, pick the game's <code>m1.smb</code> … <code>m8.smb</code> under <b>Animation file</b>.</div>
 <p>Command line, for scripts: <code>smd2ase.exe &lt;file or folder&gt; -o &lt;output folder&gt; --textures</code>.
 Run <code>smd2ase.exe --help</code> for every option.</p>
 
 <h3>The whole game folder</h3>
 <p>Drop the whole Priston Tale folder onto the <b>Decode</b> box (or any folder with sounds, text or <code>.inx</code> files in it): there is nothing to pick, every kind of file is converted.
-Everything comes out readable, in the game's own folder layout:</p>
+Everything comes out readable, in the same folders:</p>
 <div class="table-wrap"><table>
   <tr><th>Game file</th><th>Becomes</th></tr>
   <tr><td><code>.smd</code></td><td><code>.ase</code> (as above)</td></tr>
@@ -159,7 +161,8 @@ Everything comes out readable, in the game's own folder layout:</p>
 <p>The <b>Encode</b> box (top right) goes the other way for files you edited, straight away:
 <code>.ase</code> maps and models → <code>.smd</code> (and <code>.smb</code>, see <a href="#game">section 11</a>),
 <code>.ini</code> / <code>.inf</code> / <code>.in</code> → <code>.inx</code>, <code>.wav</code>, <code>.bmp</code> and <code>.tga</code> → the game's own headers,
-written to <code>game_format</code> in the output folder. Keep the game's folder names (<code>char\monster\…</code>): an <code>.inx</code> stores a checksum of its own path.
+written to <code>game_format</code> in the output folder, as you dropped them. Leave converted folders where they are in the output folder: the
+converter remembers where they belong in the game, and an <code>.inx</code> stores a checksum of that path.
 You can drop the whole output folder: its <code>_server</code> copy is left out.</p>
 <p>The game reads pictures and sounds in fewer layouts than editors write, so Encode puts them right where it can
 (RLE-packed TGAs from GIMP are unpacked, extra chunks in waves are left out …). Read the <b>note</b> lines in the log:
@@ -275,7 +278,8 @@ which the converter writes next to the armour automatically:</p>
 <p><code>b</code> = body, <code>h</code> = head, <code>m</code>/<code>f</code> = male/female, a leading <code>C</code> = costume.
 All of them use their class's file.</p>
 <ol class="steps">
-  <li>Convert the armour (and head) you want. The class file is written into the same output folder.</li>
+  <li>Convert the folder with the armour (and head) you want. The class file is written into the same folder. (Or import the
+      <code>.smd</code> straight from the game folder.)</li>
   <li>Import with <b>Character / monster – animated</b>. Player armour carries the whole class animation (thousands of frames),
       so it takes 10–20 seconds.</li>
   <li>The <b>PT Motions</b> list opens. Click a motion and the time slider jumps to just that motion.
@@ -301,9 +305,9 @@ straight from the game folder, or a converted <code>.ase</code>. Its keys replac
 <p>The developers' own character files (for example <code>TfbF01.ASE</code>, <code>CtfbF12.ASE</code>) only hold the model and its
 bones, so on their own they open in T-pose. To animate them:</p>
 <ol class="steps">
-  <li>Convert <b>any one</b> armour of the same class, for example <code>char\tmABCD\TfbF01.smd</code> for Martial Artist.
-      You now have <code>m8_motions.ase</code> in the output folder.</li>
-  <li>Copy the original <code>.ASE</code> files into that output folder, <b>or</b> pick <code>m8_motions.ase</code> under
+  <li>Convert the folder <code>char\tmABCD</code>. You now have <code>m8_motions.ase</code> (Martial Artist) and the other
+      classes' files in it.</li>
+  <li>Copy the original <code>.ASE</code> files into that folder, <b>or</b> pick <code>m8_motions.ase</code> (or the game's <code>m8.smb</code>) under
       <b>Animation file</b>.</li>
   <li>Import with <b>Character / monster – animated</b>.</li>
 </ol>
@@ -312,7 +316,7 @@ bones, so on their own they open in T-pose. To animate them:</p>
   <li>The importer puts the character on the game's own class skeleton, so it moves exactly as in the game, even when
       the original file's bones were saved slightly differently.</li>
   <li><b>Textures:</b> original files point to folders on the artist's computer. Set <b>Extra texture folder</b> to the
-      game's <code>char\tmABCD</code> folder, or keep the files in a converted output folder (its <code>textures</code> folder is searched).</li>
+      game's <code>char\tmABCD</code> folder, or keep the files in a converted output folder (it is searched).</li>
 </ul>
 
 <!-- ============================================================ EXPORT -->
@@ -321,10 +325,15 @@ bones, so on their own they open in T-pose. To animate them:</p>
   <li><b>Priston Tale → Export…</b> (or <b>File → Export → Priston Tale</b>).</li>
   <li>Choose <b>Selected objects</b> or <b>Everything in the scene</b>. For a map, take everything, and keep
       <b>Include hidden objects</b> ticked: the collision walls are on a hidden layer and the game needs them.</li>
-  <li>Keep <b>Copy textures next to the exported .ase</b> ticked. Every texture is copied into the same folder.</li>
-  <li>Click <b>Export ASE…</b> and use the original name, for example <code>fore-1.ase</code>.</li>
-  <li>Drop the <code>.ase</code> on the <b>ENCODE</b> box (<a href="#game">section 11</a>).</li>
+  <li>Choose <b>Save as</b>: <b>.smd</b>, the game's file, or <b>.ase</b>, to edit further or drop on
+      <b>ENCODE</b> (<a href="#game">section 11</a>).</li>
+  <li>Keep <b>Copy textures next to the exported file</b> ticked.</li>
+  <li>Click <b>Export…</b> and use the original name, for example <code>fore-1.smd</code>.</li>
 </ol>
+<div class="note"><b>Export as .smd</b> writes what ENCODE would: the <code>.smd</code>, and the <code>.smb</code> of a monster with its
+animation. Save it in its own folder of the game (or of a copy), because the textures are named after that folder. A file it
+replaces is kept once as <code>.smd.bak</code>, and textures already there are not touched. It needs the converter: install the
+plug-in from the PT_RosettaStone window.</div>
 <figure><img src="Guide_images/max_export.png" alt="Priston Tale - Export window"></figure>
 <ul>
   <li>Use this exporter, not 3ds Max's own <i>ASCII Scene Export</i>, which drops the lightmap UV channels.</li>
@@ -359,7 +368,8 @@ the motion list (walk, attack…) keeps the frame ranges the game expects, so ke
   <li><b>Back up</b> the original files first.</li>
   <li>Export with the <b>same name</b> as the original <code>.smd</code> (<code>fore-1.ase</code> for <code>fore-1.smd</code>,
       <code>itWA105.ase</code> for <code>itWA105.smd</code>, <code>Tees.ase</code> for <code>Tees.smd</code>).</li>
-  <li>Drop the <code>.ase</code> (with its textures) on <b>ENCODE</b>, and read the <b>note</b> lines in the log.</li>
+  <li>Exported as <code>.smd</code> into the game's folder: done, start the game. Otherwise
+      drop the <code>.ase</code> (with its textures) on <b>ENCODE</b>, and read the <b>note</b> lines in the log.</li>
   <li>Copy what it wrote into <code>game_format</code> over the game's files, then start the game.</li>
 </ol>
 <div class="table-wrap"><table>
@@ -387,6 +397,11 @@ the motion list (walk, attack…) keeps the frame ranges the game expects, so ke
 <p>Check that the window shows the plug-in as installed (or that all 4 files are in the <code>scripts\startup</code> folder), then restart 3ds Max.</p>
 <h3>The game crashes near something I added</h3>
 <p>Too many faces in one spot. Read the ENCODE note: it says how many and where. Use a simpler model there.</p>
+<h3>ENCODE says the map has too many vertices</h3>
+<p>The game numbers a map's vertices in 16 bits, so a map can have at most 65535. The log shows how many each map uses; some of the
+game's own maps are nearly full. ENCODE merges identical vertices when that makes the map fit. If it still doesn't, no
+<code>.smd</code> is written and the error names the objects past the limit: weld the vertices of what you added, use
+simpler models, or remove something.</p>
 <h3>The model is white or untextured</h3>
 <p>Convert with <b>Copy + decrypt textures</b> ticked and keep the <code>textures</code> folder next to the <code>.ase</code> files,
 or set <b>Extra texture folder</b>. A few textures don't exist in the game at all; they're listed in <code>missing_textures.txt</code>.</p>

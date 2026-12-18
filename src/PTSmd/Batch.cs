@@ -116,6 +116,8 @@ namespace PTSmd
                     res.Ok++;
                     onLog?.Invoke(string.Format("OK   {0,-6} {1,-46} {2,7} verts {3,7} faces {4,4} mats  {5:0.0}s",
                         sc.Kind, rel, sc.VertexCount, sc.FaceCount, sc.Materials.Count, ft.Elapsed.TotalSeconds), true);
+                    if (sc.Kind == "stage")
+                        onLog?.Invoke("     " + sc.VertexCount + " / " + AseToSmd.MaxVertices + " verts", true);
                     if (sc.Kind == "stage" && sc.Objects.Count > 2)
                         onLog?.Invoke("     " + L.T("log.split", sc.Objects.Count), true);
                     if (sc.Skeleton != null)

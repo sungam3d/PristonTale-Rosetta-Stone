@@ -3,7 +3,7 @@
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/window.png[/IMG]
 
-[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.5.0 <<[/URL][/B][/SIZE]
+[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.6.0 <<[/URL][/B][/SIZE]
 Windows 10/11, nothing to install - free and open source (MIT)
 [I](formerly "PT SMD -> ASE Converter")[/I][/CENTER]
 
@@ -14,7 +14,7 @@ Windows 10/11, nothing to install - free and open source (MIT)
 [*][B]Sounds[/B]: the game's .wav files start with "JODO" instead of "RIFF". They come out playable, music (.bgm) too.
 [*][B]Korean text[/B]: .ini .inf .in .sin .msg .txt .lua ... (code page 949) come out as UTF-8, readable in any editor.
 [*][B]Model info[/B]: every compiled .inx (monsters, NPCs, player models) is rebuilt as the .ini / .inf / .in it was made from - model files, detail levels, every animation's frames and key events.
-[*][B]3ds Max and Blender plug-ins[/B]: import with textures, skeletons and animation, export back to .ase in the developers' own layout. Installed with one click.
+[*][B]3ds Max and Blender plug-ins[/B]: import with textures, skeletons and animation, export straight to the game's .smd, or to .ase in the developers' own layout. Installed with one click.
 [*][B]Both ways[/B]: edited maps and models (.ase) are built back into the game's .smd / .smb, ported from the game's own builder and checked against 41 maps and 337 models it built. Confirmed in game: an edited map with an added object, walkable.
 [*][B]Back to the game[/B]: edited model info, textures, sounds and text go back into the exact forms the game reads. The .inx compiler matches the game byte for byte on all 2455 .inx of a current client.
 [/LIST]
@@ -33,13 +33,13 @@ Windows 10/11, nothing to install - free and open source (MIT)
 [B]Back up your game folder first[/B], and try one file at a time in the game. The download has an illustrated step-by-step guide for each program (Guide_3dsMax.html, Guide_Blender.html).
 
 [SIZE=5][B]DECODE: game files -> readable[/B][/SIZE]
-There is nothing to choose: drop the whole game folder and every kind of file is converted, in the game's own folder layout. Drop a map or monster folder and its models are converted with their textures. Folders first show what's in them and how long they will take.
+There is nothing to choose: drop the whole game folder and every kind of file is converted. The output is what you dropped: one file gives that one file, a folder gives that folder with its subfolders and textures. Folders first show what's in them and how long they will take.
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/textures.png[/IMG]
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/model_info.png[/IMG]
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/sounds.png[/IMG]
 
-[CODE]PT-Readable\
+[CODE]PristonTale\
   char\monster\Tees\Tees.ase     the model, skinned and animated
   char\monster\Tees\Tees.tga     its texture, readable
   char\monster\Tees\Tees.ini     its model info, rebuilt from Tees.inx
@@ -68,7 +68,7 @@ The window finds every 3ds Max (2020+) and Blender (4.2+) on your PC and shows I
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/plugins_panel.png[/IMG]
 
-Import in 3ds Max: [B]Priston Tale -> Import[/B], click what you have - map as in the game, map for editing, character animated / T-pose / mesh only, or just an animation (m1.smb ...) onto the character in the scene. The game's .smd / .smb open directly. Blender: [B]File -> Import -> Priston Tale / 3ds Max ASE[/B]. Characters and monsters come in animated: pick a motion from the PT Motions list (3ds Max) or the PT tab (N panel, Blender) and press play. Export ([B]Priston Tale -> Export[/B] in 3ds Max) with the same name as the original .smd.
+Import in 3ds Max: [B]Priston Tale -> Import[/B], click what you have - map as in the game, map for editing, character animated / T-pose / mesh only, or just an animation (m1.smb ...) onto the character in the scene. The game's .smd / .smb open directly. Blender: [B]File -> Import -> Priston Tale / 3ds Max ASE[/B]. Characters and monsters come in animated: pick a motion from the PT Motions list (3ds Max) or the PT tab (N panel, Blender) and press play. Export ([B]Priston Tale -> Export[/B], the same window in both) as the game's .smd (+ .smb) straight away - the file it replaces is kept as .bak - or as .ase.
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/src/Guide/Guide_images/max_import.png[/IMG]
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/src/Guide/Guide_images/max_export.png[/IMG]
@@ -85,11 +85,11 @@ The game's loaders are much stricter than editors, so Encode also puts files int
 [SIZE=5][B]Putting your work back into the game[/B][/SIZE]
 [LIST=1]
 [*]Back up the originals.
-[*]Export with the same name as the original .smd (Tees.ase for Tees.smd).
+[*]Export with the same name as the original .smd. Saved as .smd in the game's folder, you're done; for an .ase (Tees.ase for Tees.smd):
 [*]Drop the .ase with its textures (and any edited model info, sounds ...) on ENCODE.
 [*]Copy what it wrote into game_format over the game's files: the .smd, plus the .smb for a monster with its animation inside or a motion file. Armour keeps using the class m1-m8.smb files.
 [/LIST]
-A map exported from a converted one keeps its name and its lighting (village2.ase becomes field\ricarten\village-2.smd).
+A map exported from a converted one keeps its lighting.
 
 [SIZE=5][B]Command line[/B][/SIZE]
 [CODE]smd2ase "<game>\Field" -o D:\PT-ASE --textures         models and maps -> .ase

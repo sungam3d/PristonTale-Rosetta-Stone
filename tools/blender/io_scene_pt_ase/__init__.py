@@ -7,15 +7,15 @@ Priston Tale menu (top bar) and File > Import > Priston Tale (.ase, .smd, .smb)
     with a progress bar in the status bar, then frames the imported map in the 3D viewports.
     Characters and monsters come in as an Armature with the skinned mesh and every animation;
     the "PT" tab of the 3D view sidebar (N) lists the motions (walk, attack ...) to play.
-Priston Tale menu and File > Export > Priston Tale (.ase)
-    Writes .ase in the dialect PT's own loader converts to .smd (PT material keywords,
+Priston Tale menu and File > Export > Priston Tale (.ase, .smd)
+    Writes the game's .smd (+ .smb) directly (built by PT_RosettaStone's smd2ase.exe), or .ase in the dialect PT's own loader converts to .smd (PT material keywords,
     texture layers, every UV channel, vertex colours), in game units.
 """
 
 bl_info = {
     "name": "Priston Tale ASE Import/Export",
     "author": "sungam3d",
-    "version": (1, 5, 0),
+    "version": (1, 6, 0),
     "blender": (4, 2, 0),
     "location": "Priston Tale menu, File > Import / Export > Priston Tale",
     "description": "Import and export 3ds Max ASCII Scene Export (.ase) files for Priston Tale, "
@@ -406,14 +406,23 @@ class IMPORT_SCENE_OT_pt_ase_run(Operator):
         return {'RUNNING_MODAL'}
 
 
+_SAVE_AS = (('ASE', "Editable file (.ase)", ""), ('SMD', "Game file (.smd, with its .smb)", ""))
+_SAVE_HINT = {
+    'ASE': "Then drop the .ase on ENCODE in PT_RosettaStone.exe: it builds the game's .smd (and .smb).",
+    'SMD': "Builds the game's file right away, as ENCODE does. A game file it replaces is kept as .bak; "
+           "textures already in that folder are not replaced.",
+}
+
+
 class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
-    """Export objects as .ase for Priston Tale (ENCODE in PT_RosettaStone.exe builds the game's .smd / .smb)"""
+    """Export objects for Priston Tale: the game's .smd / .smb, or .ase"""
     bl_idname = "export_scene.pt_ase"
-    bl_label = "Export ASE"
+    bl_label = "Export"
     bl_options = {'REGISTER', 'PRESET'}
     filename_ext = ".ase"
-    filter_glob: StringProperty(default="*.ase;*.ASE", options={'HIDDEN'})
+    filter_glob: StringProperty(default="*.ase;*.ASE;*.smd;*.SMD", options={'HIDDEN'})
 
+    save_as: EnumProperty(name="Save as:", default='ASE', items=_SAVE_AS)
     which: EnumProperty(name="Export:", default='SELECTED', items=(
         ('SELECTED', "Selected objects", ""),
         ('ALL', "Everything in the scene", ""),
@@ -421,7 +430,7 @@ class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
     include_hidden: BoolProperty(name="Include hidden objects (a map's collision walls)", default=True,
                                  description="Hidden objects too: a map's collision walls sit in a hidden "
                                              "collection and the game needs them")
-    copy_textures: BoolProperty(name="Copy textures next to the exported .ase", default=True,
+    copy_textures: BoolProperty(name="Copy textures next to the exported file", default=True,
                                 description="Copy every texture into the export folder so the folder can be "
                                             "dropped into the game as-is")
     animation: EnumProperty(name="Characters: export animation", default='AUTO', items=(
@@ -448,12 +457,13 @@ class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
         l = self.layout
         l.label(text="Export:")
         l.props_enum(self, "which")
+        l.label(text="Save as:")
+        l.props_enum(self, "save_as")
         _check(l, self, "include_hidden", "Include hidden objects (a map's collision walls)", context)
-        _check(l, self, "copy_textures", "Copy textures next to the exported .ase", context)
+        _check(l, self, "copy_textures", "Copy textures next to the exported file", context)
         l.label(text="Characters: export animation")
         l.prop(self, "animation", text="")
-        _wrapped(l, "Then drop the .ase on ENCODE in PT_RosettaStone.exe: it builds the game's .smd (and .smb).",
-                 context=context)
+        _wrapped(l, _SAVE_HINT[self.save_as], context=context)
         header, body = l.panel("PT_ASE_export_advanced", default_closed=True)
         header.label(text="Advanced options")
         if body is None:
@@ -464,7 +474,27 @@ class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
         body.prop(self, "include_lights")
         body.prop(self, "scale")
 
+    def _ext(self):
+        return '.smd' if self.save_as == 'SMD' else '.ase'
+
+    def check(self, context):                            # (the file name follows "Save as")
+        if not os.path.basename(self.filepath):
+            return False
+        stem, ext = os.path.splitext(self.filepath)
+        want = (stem if ext.lower() in ('.ase', '.smd') else self.filepath) + self._ext()
+        if ext.lower() == self._ext() or want == self.filepath:
+            return False
+        self.filepath = want
+        return True
+
+    def invoke(self, context, event):
+        self.filename_ext = self._ext()
+        return ExportHelper.invoke(self, context, event)
+
     def execute(self, context):
+        if os.path.splitext(self.filepath)[1].lower() not in ('.ase', '.smd'):
+            self.filepath += self._ext()
+        smd = self.filepath.lower().endswith('.smd')
         if self.which == 'SELECTED' and not context.selected_objects:
             self.report({'ERROR'}, rpt_("Nothing selected: select the objects to export, or choose 'Everything in the scene'."))
             return {'CANCELLED'}
@@ -475,9 +505,9 @@ class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
             include_lights=self.include_lights, scale=self.scale,
             skeleton=self.skeleton, animation=self.animation)
         try:
-            r = ase_export.export_ase(context, self.filepath, opts)
+            r = (ase_export.export_smd if smd else ase_export.export_ase)(context, self.filepath, opts)
         except RuntimeError as e:
-            self.report({'ERROR'}, str(e))
+            self.report({'ERROR'}, _fill(*e.args))
             return {'CANCELLED'}
         msg = rpt_("Exported %d object(s), %d faces, %d texture(s) in %.1f s -> %s") % (
             r['objects'], r['faces'], r['textures'], r['seconds'], os.path.basename(self.filepath))
@@ -485,6 +515,11 @@ class EXPORT_SCENE_OT_pt_ase(Operator, ExportHelper):
             msg += rpt_("; %d bones%s") % (r['bones'], rpt_(", with animation") if r.get('animated') else rpt_(", no animation"))
         if r.get('unassigned'):
             msg += rpt_("; %d vertices have no bone (give them a vertex group)") % r['unassigned']
+        if smd:                                           # (what was written and the converter's notes)
+            print('[PT export]', r['log'])
+            notes = any(not x.startswith('OK') for x in r['log'].splitlines())
+            self.report({'WARNING'} if notes else {'INFO'}, _fill("Exported:\n\n{1}", r['log']))
+            return {'FINISHED'}
         self.report({'WARNING'} if r.get('unassigned') else {'INFO'}, msg)
         return {'FINISHED'}
 
@@ -530,8 +565,9 @@ class PT_ASE_OT_export_window(Operator):
 
     which: EnumProperty(name="Export:", default='SELECTED', items=(
         ('SELECTED', "Selected objects", ""), ('ALL', "Everything in the scene", "")))
+    save_as: EnumProperty(name="Save as:", default='ASE', items=_SAVE_AS)
     include_hidden: BoolProperty(name="Include hidden objects (a map's collision walls)", default=True)
-    copy_textures: BoolProperty(name="Copy textures next to the exported .ase", default=True)
+    copy_textures: BoolProperty(name="Copy textures next to the exported file", default=True)
     animation: EnumProperty(name="Characters: export animation", default='AUTO', items=(
         ('AUTO', "Auto (monsters yes, player armour no)", ""), ('ALWAYS', "Always", ""), ('NEVER', "Never", "")))
 
@@ -543,19 +579,21 @@ class PT_ASE_OT_export_window(Operator):
         l.label(text="Priston Tale - Export", icon='EXPORT')
         l.label(text="Export:")
         l.props_enum(self, "which")
+        l.label(text="Save as:")
+        l.props_enum(self, "save_as")
         l.prop(self, "include_hidden")
         l.prop(self, "copy_textures")
         l.label(text="Characters: export animation")
         l.prop(self, "animation", text="")
         col = l.column()
         col.scale_y = 1.4
-        op = col.operator(EXPORT_SCENE_OT_pt_ase.bl_idname, text="Export ASE...", icon='FILEBROWSER')
+        op = col.operator(EXPORT_SCENE_OT_pt_ase.bl_idname, text="Export...", icon='FILEBROWSER')
         op.which = self.which
+        op.save_as = self.save_as
         op.include_hidden = self.include_hidden
         op.copy_textures = self.copy_textures
         op.animation = self.animation
-        _wrapped(l, "Then drop the .ase on ENCODE in PT_RosettaStone.exe: it builds the game's .smd (and .smb).",
-                 width=70)
+        _wrapped(l, _SAVE_HINT[self.save_as], width=70)
 
     def execute(self, context):
         return {'FINISHED'}
@@ -598,7 +636,7 @@ def _menu_top(self, context):
 
 
 def _menu_export(self, context):
-    self.layout.operator(EXPORT_SCENE_OT_pt_ase.bl_idname, text="Priston Tale (.ase)")
+    self.layout.operator(EXPORT_SCENE_OT_pt_ase.bl_idname, text="Priston Tale (.ase, .smd)")
 
 
 def _menu_ase(self, context):

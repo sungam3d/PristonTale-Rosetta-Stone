@@ -16,7 +16,7 @@ namespace PT_SMD2ASE
         const string AppName = "PristonTale - Rosetta Stone";
         // measured (2026-11): maps ~10 MB of .smd a second, characters / monsters ~3; the whole client
         // (876 MB .smd, 2.5 GB textures + sounds) in 6 min 43 s
-        const double MbPerSec = 5.0, ModelMbPerSec = 3.0, RestMbPerSec = 25.0;
+        const double ModelMbPerSec = 3.0, RestMbPerSec = 25.0;
 
         readonly Settings st = Settings.Load();
         readonly Label drop, dropEnc;          // decode (game -> readable), encode (readable -> game)
@@ -34,10 +34,8 @@ namespace PT_SMD2ASE
         readonly ProgressBar prog;
         readonly RichTextBox log;
 
-        List<string> pending = new List<string>();
-        ClientConvert.Scan scan;                // whole game folder mode: what was dropped
+        ClientConvert.Scan scan;                // what was dropped
         bool needConfirm;
-        bool whole;                             // what was dropped needs the whole-folder conversion
         CancellationTokenSource cts;
         Task worker;
 
@@ -60,6 +58,7 @@ namespace PT_SMD2ASE
             DragDrop += OnDragDrop;
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // (long texts wrap; they don't widen the page)
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 200));   // decode / encode drop zones + browse buttons
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));         // output
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));         // options
@@ -171,26 +170,36 @@ namespace PT_SMD2ASE
                                Padding = new Padding(10, 8, 10, 8), Margin = new Padding(3, 6, 3, 6), Visible = false,
                                BorderStyle = BorderStyle.FixedSingle };
             var warnTbl = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, AutoSize = true, BackColor = warn.BackColor };
-            warnLbl = new Label { AutoSize = true, ForeColor = Color.FromArgb(92, 68, 0), Font = new Font("Segoe UI", 9.5f),
-                                  MaximumSize = new Size(700, 0) };
+            warnLbl = new Label { AutoSize = true, ForeColor = Color.FromArgb(92, 68, 0), Font = new Font("Segoe UI", 9.5f) };
             chkOk = new CheckBox { Text = L.T("warn.ok"), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                                    ForeColor = Color.FromArgb(92, 68, 0), Margin = new Padding(0, 6, 0, 0) };
             chkOk.CheckedChanged += (s, e) => UpdateButtons();
             warnTbl.Controls.Add(warnLbl, 0, 0);
             warnTbl.Controls.Add(chkOk, 0, 1);
             warn.Controls.Add(warnTbl);
+            // (both wrap at the width the window has; set from the window, not from the panel: inside the
+            //  panel's own layout it comes too late for its height)
+            void FitWarn() => warnLbl.MaximumSize = chkOk.MaximumSize =
+                new Size(Math.Max(100, ClientSize.Width - root.Padding.Horizontal - warn.Margin.Horizontal - warn.Padding.Horizontal - 10), 0);
+            FitWarn();
+            ClientSizeChanged += (s, e) => FitWarn();
             root.Controls.Add(warn);
 
             // actions
-            var act = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+            var act = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3 };
+            act.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            act.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            act.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             btnGo = new Button { Text = L.T("btn.convert"), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                                  Padding = new Padding(14, 4, 14, 4), Enabled = false };
             btnGo.Click += (s, e) => Start();
             btnCancel = MakeButton(L.T("btn.cancel"), (s, e) => { cts?.Cancel(); status.Text = L.T("status.cancelling"); });
             btnCancel.Enabled = false;
             btnCancel.Margin = new Padding(8, 8, 3, 3);
-            status = new Label { AutoSize = true, Margin = new Padding(12, 12, 3, 3) };
-            act.Controls.AddRange(new Control[] { btnGo, btnCancel, status });
+            status = new Label { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(12, 3, 3, 3) };   // (wraps)
+            act.Controls.Add(btnGo, 0, 0);
+            act.Controls.Add(btnCancel, 1, 0);
+            act.Controls.Add(status, 2, 0);
             root.Controls.Add(act);
 
             prog = new ProgressBar { Dock = DockStyle.Fill, Height = 18, Margin = new Padding(3, 3, 3, 6) };
@@ -199,7 +208,7 @@ namespace PT_SMD2ASE
             log = new RichTextBox
             {
                 Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.FromArgb(30, 30, 30), ForeColor = Color.FromArgb(212, 212, 212),
-                Font = new Font("Consolas", 9f), WordWrap = false, BorderStyle = BorderStyle.None,
+                Font = new Font("Consolas", 9f), WordWrap = true, BorderStyle = BorderStyle.None,
             };
             root.Controls.Add(log);
 
@@ -230,18 +239,18 @@ namespace PT_SMD2ASE
                 var mine = found.Where(f => f.App == app).ToList();
                 if (mine.Count == 0)
                 {
-                    plugRows.Controls.Add(new Label { Text = app, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 6, 12, 3) }, 0, row);
-                    plugRows.Controls.Add(new Label { Text = L.T("plug.not_found"), AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 6, 3, 3) }, 1, row);
+                    plugRows.Controls.Add(new Label { Text = app, AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 6, 12, 3) }, 0, row);
+                    plugRows.Controls.Add(new Label { Text = L.T("plug.not_found"), AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 6, 3, 3) }, 1, row);
                     row++;
                     continue;
                 }
                 foreach (var t in mine)
                 {
                     var target = t;
-                    plugRows.Controls.Add(new Label { Text = t.Name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 6, 12, 3) }, 0, row);
+                    plugRows.Controls.Add(new Label { Text = t.Name, AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 6, 12, 3) }, 0, row);
                     var lbl = new Label
                     {
-                        Text = t.StatusText, AutoSize = true, Margin = new Padding(3, 6, 3, 3),
+                        Text = t.StatusText, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 6, 3, 3),
                         ForeColor = !t.Supported ? SystemColors.GrayText : t.UpToDate ? Color.FromArgb(30, 120, 40) : Color.FromArgb(160, 90, 0),
                     };
                     plugRows.Controls.Add(lbl, 1, row);
@@ -290,7 +299,7 @@ namespace PT_SMD2ASE
 
         Label MakeZone(bool enc)
         {
-            var z = new Label
+            var z = new Zone
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, BackColor = enc ? EncBack : DropBack,
                 ForeColor = enc ? Color.FromArgb(122, 70, 20) : Color.FromArgb(43, 74, 122), Font = new Font("Segoe UI", 10.5f),
@@ -328,8 +337,43 @@ namespace PT_SMD2ASE
             dropEnc.Text = L.T("enc.title") + "\n\n" + (extra ?? L.T("enc.hint"));
         }
 
+        const string ItemSep = "\u001F";                        // (between items the box may run together)
+
+        /// <summary>A drop box: draws its text so that all of it fits - as it is; else its items run on in one
+        /// paragraph; else also in smaller letters.</summary>
+        sealed class Zone : Label
+        {
+            const TextFormatFlags Flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl |
+                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix;
+            public bool Fits = true;
+
+            public Zone() { ResizeRedraw = true; DoubleBuffered = true; }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var box = Rectangle.Inflate(ClientRectangle, -6, -4);
+                string text = Text.Replace(ItemSep, "\n");
+                if (Draw(e.Graphics, box, text, Font)) return;
+                text = Text.Replace(ItemSep, ", ");
+                for (float size = Font.Size; ; size -= 0.5f)
+                    using (var f = new Font(Font.FontFamily, size))
+                        if (Draw(e.Graphics, box, text, f, size <= 7f)) return;
+            }
+
+            bool Draw(Graphics g, Rectangle box, string text, Font f, bool anyway = false)
+            {
+                var m = TextRenderer.MeasureText(g, text, f, new Size(box.Width, int.MaxValue), Flags);
+                Fits = m.Width <= box.Width && m.Height <= box.Height;
+                if (!Fits && !anyway) return false;
+                box.Y += Math.Max(0, (box.Height - m.Height) / 2);
+                box.Height = m.Height;
+                TextRenderer.DrawText(g, text, f, box, ForeColor, Flags);
+                return true;
+            }
+        }
+
         // a heading and one item per line (the half-width boxes have no room for long lines)
-        static string Lines(string head, IEnumerable<string> items) => head + "\n" + string.Join("\n", items);
+        static string Lines(string head, IEnumerable<string> items) => head + "\n" + string.Join(ItemSep, items);
 
         sealed class PageItem
         {
@@ -341,11 +385,15 @@ namespace PT_SMD2ASE
         string Names(string[] paths) => paths.Length > 1 ? L.T("sel.more", Path.GetFileName(paths[0].TrimEnd('\\')), paths.Length - 1)
                                                         : Path.GetFileName(paths[0].TrimEnd('\\'));
 
+        int logIndent = -1;
+
         void Log(string s, Color c)
         {
+            if (logIndent < 0) logIndent = TextRenderer.MeasureText(new string('0', 15), log.Font).Width - TextRenderer.MeasureText(new string('0', 10), log.Font).Width;   // 5 letters
             log.SelectionStart = log.TextLength;
             log.SelectionLength = 0;
             log.SelectionColor = c;
+            log.SelectionHangingIndent = logIndent;          // (a wrapped line goes on under its text, after "OK   ")
             log.AppendText(s + "\n");
             log.SelectionColor = log.ForeColor;
             log.ScrollToCaret();
@@ -356,7 +404,7 @@ namespace PT_SMD2ASE
 
         void UpdateButtons()
         {
-            bool any = whole ? scan != null && scan.Files.Count > 0 : pending.Count > 0;
+            bool any = scan != null && scan.Files.Count > 0;
             bool can = any && !Busy && (!needConfirm || chkOk.Checked);
             btnGo.Enabled = can;
             btnCancel.Enabled = Busy;
@@ -430,41 +478,12 @@ namespace PT_SMD2ASE
         void ShowSelection()
         {
             Converter.ClearClientCache();                       // (folders may have changed since the last drop)
-            pending = Batch.Collect(inputs);
-            scan = null;
+            scan = ClientConvert.ScanInputs(inputs, true);
             chkOk.Checked = false;
             needConfirm = false;
             warn.Visible = false;
-            // the game folder, or anything with sounds, text or model info in it: convert every kind of file;
-            // only .smd (and their textures): the model conversion
-            bool gameFolder = inputs.Any(p => Directory.Exists(p) && ClientConvert.LooksLikeClient(p));
-            var sc = ClientConvert.ScanInputs(inputs);
-            whole = gameFolder || sc.HasClientFiles || (pending.Count == 0 && sc.Files.Count > 0);
-            if (whole) { scan = sc; ShowClientSelection(); return; }
-            if (pending.Count == 0)
-            {
-                SetDropText(L.T("sel.nothing"));
-                Log(L.T("log.no_files", string.Join("; ", inputs)), Warn);
-                UpdateButtons();
-                return;
-            }
-            long bytes = Batch.TotalBytes(pending);
-            SetDropText(Lines(L.T("sel.selected", Names(inputs)), new[] { L.T("sel.smd", pending.Count, (bytes / 1e6).ToString("0.0")) }));
-            bool folder = inputs.Any(Directory.Exists);
-            if (folder || pending.Count > 1)
-            {
-                double est = bytes / 1e6 / MbPerSec + 1;
-                warnLbl.Text = L.T("warn.smd", pending.Count, (bytes / 1e6).ToString("0"), FmtTime(est),
-                    chkTex.Checked ? L.T("warn.smd_tex_time") : "", (bytes / 1e6 * 3.4).ToString("0"), chkTex.Checked ? L.T("warn.smd_tex_size") : "");
-                needConfirm = true;
-                warn.Visible = true;
-                UpdateButtons();
-            }
-            else
-            {
-                UpdateButtons();
-                Start();                          // single file: convert straight away
-            }
+            if (scan.Files.Count == 0) Log(L.T("log.no_files", string.Join("; ", inputs)), Warn);
+            ShowClientSelection();
         }
 
         ClientSettings ClientOptions() => new ClientSettings
@@ -474,7 +493,7 @@ namespace PT_SMD2ASE
 
         void ShowClientSelection()
         {
-            if (scan == null) scan = ClientConvert.ScanInputs(inputs);
+            if (scan == null) scan = ClientConvert.ScanInputs(inputs, true);
             var c = ClientOptions();
             var F = ClientConvert.FileKind.Model;
             var parts = new List<string>();
@@ -545,7 +564,7 @@ namespace PT_SMD2ASE
                 ClientConvert.ToGameResult r;
                 try
                 {
-                    r = ClientConvert.ToGame(files, outDir,
+                    r = ClientConvert.ToGame(paths, outDir,
                         (line, ok) => { if (!ok || !quiet) BeginInvoke(new Action(() => Log(line, ok ? Ok : Warn))); }, 172,
                         (i, n, rel) =>
                         {
@@ -553,7 +572,7 @@ namespace PT_SMD2ASE
                             lastShown = i;
                             BeginInvoke(new Action(() => { status.Text = string.Format("({0}/{1}) {2}", Math.Min(i + 1, n), n, rel); SetProgress(i); }));
                         },
-                        token, ((PageItem)cmbPage.SelectedItem).CodePage);
+                        token, ((PageItem)cmbPage.SelectedItem).CodePage, true);
                 }
                 catch (Exception ex) { BeginInvoke(new Action(() => Log(L.T("err.unexpected", ex.Message), Err))); r = new ClientConvert.ToGameResult(); }
                 BeginInvoke(new Action(() =>
@@ -589,58 +608,6 @@ namespace PT_SMD2ASE
         // ------------------------------------------------------------- conversion
         void Start()
         {
-            if (whole) { StartClient(); return; }
-            if (pending.Count == 0 || Busy || (needConfirm && !chkOk.Checked)) return;
-            string outDir = OutDir;
-            try { Directory.CreateDirectory(outDir); }
-            catch (Exception ex) { MessageBox.Show(this, L.T("err.outdir", ex.Message), AppName); return; }
-            SaveSettings();
-            var files = pending;
-            pending = new List<string>();
-            var s = new BatchSettings
-            {
-                OutDir = outDir,
-                Textures = chkTex.Checked,
-            };
-            s.Template.SplitCollision = !rbKeep.Checked;
-            s.Template.DropCollision = rbDrop.Checked;
-            s.Template.SplitObjects = chkSplit.Checked;
-            s.Template.VertexColors = chkVc.Checked;
-            s.Template.IncludeLights = chkLights.Checked;
-
-            needConfirm = false;
-            warn.Visible = false;
-            prog.Maximum = files.Count;
-            prog.Value = 0;
-            Log(L.T("log.converting", files.Count, outDir), Head);
-            cts = new CancellationTokenSource();
-            var token = cts.Token;
-            worker = Task.Run(() =>
-            {
-                BatchResult r;
-                try
-                {
-                    r = Batch.Run(files, s,
-                        (i, f) => BeginInvoke(new Action(() =>
-                        {
-                            status.Text = string.Format("({0}/{1}) {2}", i + 1, files.Count, Path.GetFileName(f));
-                            SetProgress(i);
-                        })),
-                        (line, ok) => BeginInvoke(new Action(() => Log(line, ok ? Ok : (line == L.T("log.cancelled") ? Warn : Err)))),
-                        token);
-                }
-                catch (Exception ex)
-                {
-                    BeginInvoke(new Action(() => Log(L.T("err.unexpected", ex), Err)));
-                    r = new BatchResult();
-                }
-                BeginInvoke(new Action(() => Done(r, files.Count)));
-            });
-            UpdateButtons();
-        }
-
-        void StartClient()
-        {
             if (scan == null || scan.Files.Count == 0 || Busy || (needConfirm && !chkOk.Checked)) return;
             var c = ClientOptions();
             try { Directory.CreateDirectory(c.OutDir); }
@@ -658,6 +625,7 @@ namespace PT_SMD2ASE
             prog.Maximum = Math.Max(1, sc.Files.Count);
             prog.Value = 0;
             Log(L.T("log.converting_game", sc.Files.Count, c.OutDir), Head);
+            bool quiet = sc.Files.Count > 300;                    // (a whole folder: errors only)
             foreach (var r0 in sc.Roots) Log(L.T("log.game_folder", r0), Head);
             cts = new CancellationTokenSource();
             var token = cts.Token;
@@ -674,7 +642,11 @@ namespace PT_SMD2ASE
                             lastShown = i;
                             BeginInvoke(new Action(() => { status.Text = string.Format("({0}/{1}) {2}", Math.Min(i + 1, n), n, rel); SetProgress(i); }));
                         },
-                        (line, ok) => { if (!ok) BeginInvoke(new Action(() => Log(line, line == L.T("log.cancelled") ? Warn : Err))); },
+                        (line, ok) =>
+                        {
+                            if (ok && quiet && !line.StartsWith("note")) return;
+                            BeginInvoke(new Action(() => Log(line, line.StartsWith("note") || line == L.T("log.cancelled") ? Warn : ok ? Ok : Err)));
+                        },
                         token);
                 }
                 catch (Exception ex)
@@ -703,31 +675,6 @@ namespace PT_SMD2ASE
                 MessageBox.Show(this, L.T("msg.open_out", L.T("done.prefix", r.Summary())), AppName,
                                 MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 OpenFolder(outDir);
-        }
-
-        void Done(BatchResult r, int total)
-        {
-            worker = null;
-            if (!r.Cancelled) SetProgress(prog.Maximum);
-            var counts = new List<string> { L.T("kind.converted", r.Ok), L.T("kind.failed", r.Failed) };
-            if (r.Skipped > 0) counts.Add(L.T("kind.skipped", r.Skipped));
-            string summary = L.T("summary.time", string.Join(", ", counts), FmtTime(r.Elapsed.TotalSeconds));
-            status.Text = L.T("done.prefix", summary);
-            Log("=== " + summary + " ===", r.Failed > 0 ? Err : Head);
-            if (r.MissingReport != null)
-                Log(L.T("log.missing", r.Missing.Count, r.MissingReport), Warn);
-            if (pending.Count == 0) SetDropText(L.T("done.again"));
-            UpdateButtons();
-            if (r.Ok > 0 && !QuietForTests)
-            {
-                var ans = MessageBox.Show(this, L.T("msg.open_out", string.Join(", ", r.Failed > 0 ? counts.Take(2) : counts.Take(1))),
-                                          AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-                if (ans == DialogResult.Yes)
-                {
-                    if (r.Outputs.Count == 1) Process.Start("explorer.exe", "/select,\"" + r.Outputs[0] + "\"");
-                    else OpenFolder(OutDir);
-                }
-            }
         }
 
         public static bool QuietForTests;
@@ -771,8 +718,30 @@ namespace PT_SMD2ASE
         public bool TestWarningVisible => warn.Visible;
         public bool TestBusy => Busy;
         public string TestStatus => status.Text;
+        /// <summary>Every text that is cut off: outside what holds it, or larger than its own control.</summary>
+        public List<string> TestCutOff()
+        {
+            var bad = new List<string>();
+            void Walk(Control c)
+            {
+                foreach (Control k in c.Controls) if (k.Visible) Walk(k);
+                if (c is Zone z) { if (!z.Fits) bad.Add("too small: " + z.Text); return; }
+                if (!(c is Label || c is ButtonBase || c is ComboBox)) return;
+                string t = c is ComboBox cb ? cb.Text : c.Text;
+                var r = c.RectangleToScreen(c.ClientRectangle);
+                for (var p = c.Parent; p != null; p = p.Parent)
+                    if (!p.RectangleToScreen(p.ClientRectangle).Contains(r)) { bad.Add("outside " + p.GetType().Name + ": " + t); return; }
+                int room = c is ComboBox ? c.Width - SystemInformation.VerticalScrollBarWidth : c.ClientSize.Width;
+                var m = c is ComboBox ? TextRenderer.MeasureText(t, c.Font)
+                      : TextRenderer.MeasureText(t, c.Font, new Size(room, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                if (m.Width > room + 2 || (!(c is ComboBox) && m.Height > c.ClientSize.Height + 2)) bad.Add("too small: " + t);
+            }
+            Walk(this);
+            return bad;
+        }
+
         public void TestSetOut(string d) => outBox.Text = d;
-        public bool TestWhole => whole;
+        public bool TestWhole => inputs.Any(Directory.Exists);
         public void TestEncode(string[] p) => OnEncode(p);
         public void TestSetLanguage(string code) => cmbLang.SelectedItem = L.Find(code);
     }

@@ -341,8 +341,9 @@ namespace PT_SMD2ASE
                 if (File.Exists(conv))
                 {
                     File.WriteAllText(Path.Combine(staged, MaxConfig),
-                        "-- written by PT_RosettaStone.exe: its converter, for opening game files in 3ds Max\r\n" +
-                        "global PTASE_Converter = @\"" + conv + "\"\r\n", new UTF8Encoding(true));
+                        "-- written by PT_RosettaStone.exe: its converter, for opening and exporting game files in 3ds Max\r\n" +
+                        "global PTASE_Converter = @\"" + conv + "\"\r\n" +
+                        "global PTASE_ConverterLang = \"" + L.Current + "\"\r\n", new UTF8Encoding(true));
                     files.Add(MaxConfig);
                 }
             }

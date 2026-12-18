@@ -50,6 +50,11 @@ back to the game:
                           text -> CP949.  Inside a folder given, _server\ and game_format\ are
                           left out; notes say what the game will not read as meant
   --inx-layout 120        write .inx for 2012 clients (default 172: later clients)
+  --export-smd IN.ase OUT.smd [--textures]
+                          one .ase -> the .smd (+ .smb) named, as the 3ds Max and Blender
+                          plug-ins do; a replaced file is kept as .bak
+  --as-dropped            with --client / --to-game: lay the output out as the window does - a file
+                          gives just that file, a folder gives that folder with its subfolders
   --encode-textures DIR   scramble every plain .bmp/.tga under DIR in place
 
 checks:
@@ -68,7 +73,7 @@ examples:
             var t = s.Template;
             s.Textures = false;
             var cs = new ClientSettings { Template = t };
-            bool client = false, toGame = false, outSet = false;
+            bool client = false, toGame = false, outSet = false, asDropped = false;
             int layout = 172;
             try
             {
@@ -81,6 +86,7 @@ examples:
                         case "-o": case "--out": s.OutDir = args[++i]; outSet = true; break;
                         case "--client": client = true; break;
                         case "--to-game": toGame = true; break;
+                        case "--as-dropped": asDropped = true; break;
                         case "--no-models": cs.Models = false; break;
                         case "--no-sounds": cs.Sounds = false; break;
                         case "--no-textures": cs.Textures = false; break;
@@ -115,6 +121,23 @@ examples:
                             Console.WriteLine("encoded {0} texture(s), {1} skipped (already encoded / not BMP or TGA)", r0.encoded, r0.skipped);
                             return 0;
                         }
+                        case "--lang": L.Set(args[++i]); break;
+                        case "--export-smd":                                      // in.ase out.smd [--textures] [--inx-layout 120]  (the plug-ins)
+                        {
+                            string ain = args[++i], aout = args[++i];
+                            bool tex = false;
+                            for (; i + 1 < args.Length; i++)
+                            {
+                                if (args[i + 1] == "--textures") tex = true;
+                                else if (args[i + 1] == "--inx-layout" && i + 2 < args.Length) { layout = int.Parse(args[i + 2]); i++; }
+                                else if (args[i + 1] == "--lang" && i + 2 < args.Length) { L.Set(args[i + 2]); i++; }
+                                else { Console.WriteLine("ERR  --export-smd: what is \"" + args[i + 1] + "\"?"); return 1; }
+                            }
+                            // (everything to stdout: the plug-ins show it)
+                            try { ClientConvert.ExportSmd(ain, aout, tex, layout, (line, ok) => Console.WriteLine(line)); }
+                            catch (Exception e) { Console.WriteLine("ERR  " + e.Message); return 2; }
+                            return 0;
+                        }
                         case "--ase2model":                                       // in.ase out.smd|- out.smb|- [datadir] [own|game]
                         {
                             var eo = new EncodeOptions();
@@ -122,7 +145,10 @@ examples:
                             if (i + 1 < args.Length && !args[i + 1].StartsWith("-") && args[i + 1] != "own" && args[i + 1] != "game") eo.DataDir = args[++i];
                             if (i + 1 < args.Length && (args[i + 1] == "own" || args[i + 1] == "game")) eo.OwnFile = args[++i] == "own";
                             if (i + 1 < args.Length && args[i + 1] == "oldnormals") { eo.OldNormals = true; i++; }
-                            var mr = AseToSmd.Model(ain, aout == "-" ? null : aout, bout == "-" ? null : bout, eo);
+                            if (i + 1 < args.Length && args[i + 1] == "--allow-vertex-overflow") { eo.AllowVertexOverflow = true; i++; }
+                            ModelEncodeResult mr;
+                            try { mr = AseToSmd.Model(ain, aout == "-" ? null : aout, bout == "-" ? null : bout, eo); }
+                            catch (SmdException e) { Console.Error.WriteLine("ERROR: " + e.Message); return 2; }
                             Console.WriteLine("{0} objects, {1} bones, {2} vertices, {3} faces, {4} materials, skinned={5}, smd={6}, smb={7}, unassigned={8}",
                                 mr.Objects, mr.Bones, mr.Vertices, mr.Faces, mr.Materials, mr.Skinned, mr.WroteSmd, mr.WroteSmb, mr.Unassigned);
                             return 0;
@@ -140,11 +166,21 @@ examples:
                             }
                             if (i + 1 < args.Length && args[i + 1] == "single") { eo.SinglePrecision = true; i++; }
                             if (i + 1 < args.Length && args[i + 1] == "2012") { eo.WideAreas = false; i++; }
-                            var er = AseToSmd.Stage(ain, aout, eo);
+                            for (; i + 1 < args.Length; i++)
+                            {
+                                if (args[i + 1] == "--allow-vertex-overflow") eo.AllowVertexOverflow = true;
+                                else if (args[i + 1] == "--weld" && i + 2 < args.Length && Enum.TryParse(args[i + 2], true, out WeldMode wm)) { eo.Weld = wm; i++; }
+                                else { Console.Error.WriteLine("--ase2smd: what is \"" + args[i + 1] + "\"? (--weld auto|always|never, --allow-vertex-overflow)"); return 1; }
+                            }
+                            EncodeResult er;
+                            try { er = AseToSmd.Stage(ain, aout, eo); }
+                            catch (SmdException e) { Console.Error.WriteLine("ERROR: " + e.Message); return 2; }
                             Console.WriteLine("{0}: {1} objects ({2} skipped), {3} vertices, {4} faces, {5} texlinks, {6} materials, {7} textures, {8} lights ({9} dynamic), own={10}",
                                 Path.GetFileName(aout), er.Objects, er.Skipped, er.Vertices, er.Faces, er.TexLinks, er.Materials, er.Textures, er.Lights, er.DynLights, er.OwnFile);
                             if (er.BadFaces > 0) Console.WriteLine("  note: {0} face corner(s) pointed past their object's vertices", er.BadFaces);
-                            if (er.TooManyVertices) Console.WriteLine("  note: more than 65535 vertices - the game cannot number them");
+                            if (er.WeldedVertices > 0) Console.WriteLine("  note: {0} identical vertices merged", er.WeldedVertices);
+                            if (er.TooManyVertices) Console.WriteLine("  WARNING: {0} vertices too many - the file is broken (--allow-vertex-overflow)", er.Vertices - AseToSmd.MaxVertices);
+                            else Console.WriteLine("  {0} of {1} vertices used, {2} left", er.Vertices, AseToSmd.MaxVertices, AseToSmd.MaxVertices - er.Vertices);
                             if (er.TooManyFaces) Console.WriteLine("  note: more than 65535 faces - a 2012 client cannot number them");
                             if (er.CrowdedFaces > AseToSmd.CrowdedLimit)
                                 Console.WriteLine("  note: {0} faces within reach of one spot (x {1:0}, y {2:0}): 2012-based clients crash there (limit 1000)", er.CrowdedFaces, er.CrowdedX, er.CrowdedY);
@@ -167,10 +203,10 @@ examples:
             if (client)
             {
                 cs.OutDir = outSet ? s.OutDir : "client_out";
-                var scan = ClientConvert.ScanInputs(inputs);
+                var scan = ClientConvert.ScanInputs(inputs, asDropped);
                 foreach (var root in scan.Roots) Console.WriteLine("game folder: " + root);
                 ClientResult cr;
-                try { cr = ClientConvert.Run(scan, cs, null, (line, ok) => { if (!ok) Console.WriteLine(line); }); }
+                try { cr = ClientConvert.Run(scan, cs, null, (line, ok) => { if (!ok || asDropped) Console.WriteLine(line); }); }
                 catch (ArgumentException e) { Console.Error.WriteLine(e.Message); return 1; }
                 Console.WriteLine("{0} in {1:0.0}s -> {2}", cr.Summary(), cr.Elapsed.TotalSeconds, Path.GetFullPath(cs.OutDir));
                 if (cr.ServerDir != null) Console.WriteLine("server model info (CP949): " + cr.ServerDir);
@@ -180,7 +216,7 @@ examples:
             if (toGame)
             {
                 string od = outSet ? s.OutDir : "game_out";
-                var gr = ClientConvert.ToGame(inputs, od, (line, ok) => Console.WriteLine(line), layout);
+                var gr = ClientConvert.ToGame(inputs, od, (line, ok) => Console.WriteLine(line), layout, asDropped: asDropped);
                 Console.WriteLine("{0} -> {1}", gr.Summary(), Path.GetFullPath(od));
                 return gr.Failed == 0 ? 0 : 2;
             }

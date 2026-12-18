@@ -63,7 +63,12 @@ namespace PT_SMD2ASE
                     for (int i = 0; i < 20; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(25); }
                 }
                 else if (input != null) f.TestShowOnly(new[] { input });
+                // PTSHOT_SIZE "700x800": the window that large.  Beside the picture, a .txt lists what is cut off.
+                var shotSize = (Environment.GetEnvironmentVariable("PTSHOT_SIZE") ?? "").Split('x');
+                if (shotSize.Length == 2) f.Size = new Size(int.Parse(shotSize[0]), int.Parse(shotSize[1]));
                 Application.DoEvents();
+                f.Refresh();
+                File.WriteAllLines(Path.ChangeExtension(png, ".txt"), f.TestCutOff());
                 using (var bmp = new Bitmap(f.Width, f.Height))
                 {
                     f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));

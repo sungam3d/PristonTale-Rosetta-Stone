@@ -373,6 +373,13 @@ Things found on the way:
   its height band into `smFaceList[1000]` (`MakeAreaFaceList`, no bounds check). Every 2012 map stays at 991 or less;
   current clients' newer maps reach ~2200, so their list is bigger. An added 4096-face teapot crashed a 2012-based
   client in testing (a box did not); ENCODE warns above 1000.
+- **65535 vertices**: `smSTAGE_FACE.Vertex` and a model's faces are 16-bit, so more vertices than that cannot be
+  numbered (up to v1.5.0 the numbers wrapped and the last objects of the map came out scrambled). ENCODE now refuses such
+  a map or model object and writes nothing. Before that, a map over the limit has its identical vertices merged
+  (`AseToSmd.Weld`), after all shading: same position and colour, and the same movement, because `AddStageVertex` moves
+  a vertex by the material of the first face that draws it (`WindMeshBottom`: `wind_x1:`, `water:` …), so a waving
+  vertex and a still one must stay apart. Maps that fit are written exactly as before. `--ase2smd` takes
+  `--weld auto|always|never` and, to look into broken files, `--allow-vertex-overflow`.
 - **Merged class motion files** (`m1.smb` …) hold a table of the motion files they were joined from (`TmFrame`); the
   decoder writes one continuous timeline and ENCODE writes it without the table, which the game plays the same way
   (it searches the whole key list).
@@ -382,7 +389,22 @@ face, winding, colour, normal and light; 29 of 61 identical, the rest differ onl
 faces and in which material registered a shared texture's alpha first. Confirmed in a 2012-based client: an edited
 village with an added box loads, and characters walk around it.
 
-## Status (v1.5.0)
+## Where files go, and their path in the game
+
+`--client` / `--to-game` write below the game folder's layout. The window (`--as-dropped`) writes what was dropped, so the
+output path no longer says where a file belongs, while the game's texture names and the `.inx` path checksum are made from
+it. `GameFolders.cs` therefore remembers every output folder with its game path (`%APPDATA%\PT_SMD2ASE\folders.txt`);
+ENCODE and the plug-ins' export look there first, then at the folders in the path (`RootOf`), then at a known map's name or
+the bitmaps' folder.
+
+A plug-in's `.smd` export writes a temporary `.ase` and runs `smd2ase --export-smd in.ase out.smd`: built in a temporary
+folder, then moved into place, so a refused model leaves the old file untouched.
+
+Map or model: an `.ase` is a map when it has vertex colours or a light and no animation. Two exceptions: all-white vertex
+colours don't count (3ds Max reports that channel on any mesh), and nothing under `char`, `image`, `weapons` or `effect`
+is a map.
+
+## Status (v1.6.0)
 
 Done and verified (see `src\README_SOURCE.md` for the check list):
 1. Converter (C# exe + Python reference, byte-identical): skeleton lookup (`.inx`/`.ini` → class skeleton from the file

@@ -665,6 +665,7 @@ namespace PTSmd
             res.Skinned = skinned;
 
             List<MObj> bones = null;
+            byte[] smb = null;                                       // (written last: nothing is, if the mesh is refused)
             if (hasBones || bonesAse != null)
             {
                 bones = ReadBones(bonesAse ?? asePath, own, opt.OldNormals, res);
@@ -672,8 +673,8 @@ namespace PTSmd
                 if (smbPath != null && hasBones && bonesAse == null)
                 {
                     var pat = new List<MObj>(bones);
-                    WriteModel(smbPath, pat, null, opt.OldNormals);
-                    res.WroteSmb = true; res.SmbPath = smbPath;
+                    CheckVertices(pat, opt);
+                    smb = ModelBytes(pat, null, opt.OldNormals);
                 }
             }
 
@@ -719,16 +720,19 @@ namespace PTSmd
                     maxFrame = MaxFrame(objs);
                 }
                 res.Unassigned = unassigned;
-                WriteModel(smdPath, objs, ml, opt.OldNormals);
+                CheckVertices(objs, opt);
+                WriteFile(smdPath, ModelBytes(objs, ml, opt.OldNormals));
                 res.WroteSmd = true; res.SmdPath = smdPath;
                 res.Objects = objs.Count;
                 foreach (var o in objs) { res.Vertices += o.V.Count; res.Faces += o.F.Count; }
                 res.Materials = ml.Mats.Count; res.Textures = ml.Tex.List.Count;
             }
+            if (smb != null) { WriteFile(smbPath, smb); res.WroteSmb = true; res.SmbPath = smbPath; }
             return res;
         }
 
-        /// <summary>The skeleton file our decoder names in *PT_SKELETON (null if none).</summary>
+        /// <summary>The skeleton file our decoder names in *PT_SKELETON (null if none).  The 3ds Max and
+        /// Blender exporters put the model's own name there, without ".smb": not a file it comes from.</summary>
         public static string SkeletonName(string asePath)
         {
             foreach (var l in File.ReadLines(asePath, Bin.Latin1))
@@ -738,7 +742,7 @@ namespace PTSmd
                 {
                     int a = t.IndexOf('"'), b = t.LastIndexOf('"');
                     string n = a >= 0 && b > a ? t.Substring(a + 1, b - a - 1) : "";
-                    return n.Length > 0 ? Path.GetFileName(n.Replace('/', '\\')) : null;
+                    return n.EndsWith(".smb", StringComparison.OrdinalIgnoreCase) ? Path.GetFileName(n.Replace('/', '\\')) : null;
                 }
                 if (t.StartsWith("*GEOMOBJECT", StringComparison.Ordinal)) break;
             }
@@ -760,18 +764,30 @@ namespace PTSmd
         /// "field\Ricarten"), or null.</summary>
         public static string GameDirFromBitmaps(string asePath)
         {
+            foreach (var b in Bitmaps(asePath))
+            {
+                // (decoded by the window: the folder it came from is remembered)
+                string g = GameFolders.Find(ClientFiles.ReadText(Bin.Latin1.GetBytes(b)));
+                if (g != null && Array.IndexOf(TopFolders, g.Split('\\')[0].ToLowerInvariant()) >= 0) return Path.GetDirectoryName(g);
+                var parts = b.Replace('/', '\\').Split('\\');
+                for (int i = 0; i < parts.Length - 1; i++)          // (the outermost one: Effect\Sky\Field\...)
+                    if (Array.IndexOf(TopFolders, parts[i].ToLowerInvariant()) >= 0)
+                        return string.Join("\\", parts, i, parts.Length - 1 - i);
+            }
+            return null;
+        }
+
+        /// <summary>The texture files the .ase names (*BITMAP), as written (bytes as Latin-1).</summary>
+        public static IEnumerable<string> Bitmaps(string asePath)
+        {
             foreach (var l in File.ReadLines(asePath, Bin.Latin1))
             {
                 string t = l.TrimStart();
                 if (!t.StartsWith("*BITMAP ", StringComparison.Ordinal)) continue;
                 int a = t.IndexOf('"'), b = t.LastIndexOf('"');
                 if (a < 0 || b <= a) continue;
-                var parts = t.Substring(a + 1, b - a - 1).Replace('/', '\\').Split('\\');
-                for (int i = 0; i < parts.Length - 1; i++)          // (the outermost one: Effect\Sky\Field\...)
-                    if (Array.IndexOf(TopFolders, parts[i].ToLowerInvariant()) >= 0)
-                        return string.Join("\\", parts, i, parts.Length - 1 - i);
+                yield return t.Substring(a + 1, b - a - 1);
             }
-            return null;
         }
 
         static int MaxFrame(List<MObj> objs)
@@ -787,8 +803,18 @@ namespace PTSmd
             return m;
         }
 
+        /// <summary>Faces number their object's vertices in 16 bits: too many is an error, before anything is written.</summary>
+        static void CheckVertices(List<MObj> objs, EncodeOptions opt)
+        {
+            if (opt.AllowVertexOverflow) return;
+            foreach (var o in objs)
+                if (o.V.Count > MaxVertices)
+                    throw new SmdException(L.T("err.ase_model_vertices", ClientFiles.ReadText(Bin.Latin1.GetBytes(o.Name)),
+                                               o.V.Count, o.V.Count - MaxVertices));
+        }
+
         // ------------------------------------------------------------------ smPAT3D::SaveFile
-        static void WriteModel(string path, List<MObj> objs, MatList ml, bool oldNormals)
+        static byte[] ModelBytes(List<MObj> objs, MatList ml, bool oldNormals)
         {
             var ms = new MemoryStream(1 << 20);
             var w = new BinaryWriter(ms);
@@ -820,9 +846,14 @@ namespace PTSmd
             if (group != null) w.Write(group);
             foreach (var b in bodies) w.Write(b);
             w.Flush();
+            return ms.ToArray();
+        }
+
+        static void WriteFile(string path, byte[] data)
+        {
             string d = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(d)) Directory.CreateDirectory(d);
-            File.WriteAllBytes(path, ms.ToArray());
+            File.WriteAllBytes(path, data);
         }
 
         static IEnumerable<(MObj, byte[])> Zip(List<MObj> a, List<byte[]> b)

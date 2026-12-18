@@ -640,3 +640,37 @@ def export_ase(context, filepath, opts=None):
         f.write('\n')
     return dict(objects=len(meshes), lights=len(lights), faces=total_faces, textures=len(copied),
                 seconds=time.time() - t0, bones=bones, animated=sorted(tracks), unassigned=unassigned)
+
+
+# --------------------------------------------------------------------------- the game's .smd / .smb
+_LANGS = (('ko', 'ko'), ('zh_HANT', 'zh-TW'), ('zh_TW', 'zh-TW'), ('zh', 'zh-CN'), ('ja', 'ja'), ('th', 'th'),
+          ('vi', 'vi'), ('pt', 'pt-BR'), ('es', 'es'))
+
+
+def export_smd(context, filepath, opts):
+    """The game's .smd (+ .smb): an .ase in a temporary folder, built by PT_RosettaStone's converter
+    (as in the 3ds Max plug-in).  Returns export_ase's result with 'log': what was written, and notes.
+    Raises RuntimeError(text, value ...) with the reason when it cannot."""
+    import subprocess
+    import tempfile
+
+    from .ase_import import converter_path
+    conv = converter_path()
+    if not conv:
+        raise RuntimeError("Exporting .smd needs the converter of PT_RosettaStone.exe: install the plug-in again "
+                           "from that window.")
+    textures, opts.copy_textures = opts.copy_textures, False        # (the converter puts them next to the .smd)
+    stem = os.path.splitext(os.path.basename(filepath))[0]
+    loc = bpy.app.translations.locale or ''
+    lang = next((c for k, c in _LANGS if loc.startswith(k)), 'en')
+    with tempfile.TemporaryDirectory(prefix='pt_export_', ignore_cleanup_errors=True) as tmp:
+        ase = os.path.join(tmp, stem + '.ase')
+        r = export_ase(context, ase, opts)
+        cmd = [conv, '--export-smd', ase, filepath, '--lang', lang] + (['--textures'] if textures else [])
+        p = subprocess.run(cmd, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    log = p.stdout.decode('utf-8', 'replace').replace('\r', '').strip()
+    if p.returncode:
+        raise RuntimeError("The .smd was not exported:\n\n{1}", log)
+    r['log'] = log
+    return r

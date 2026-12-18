@@ -12,13 +12,15 @@
       * NODE_TM + NODE_PARENT, omni lights
     Children of unselected parents are exported (unlike the stock exporter).
 
-    Usage:  PTASE_Export @"C:\out\map.ase"                -- selection (or everything if nothing selected)
+    Usage:  PTASE_ExportFile @"C:\out\map.smd"            -- .smd (+ .smb) or .ase, by the extension
+            PTASE_Export @"C:\out\map.ase"                -- selection (or everything if nothing selected)
             PTASE_Export @"C:\out\map.ase" nodes:#($Box01)
 */
 
 global PTASE_Export
 global PTASE_TexOutDir = undefined     -- when set, textures are copied here (next to the .ase)
 global PTASE_TexCopied = undefined
+global PTASE_WithVC = true             -- write vertex colours
 global PTASE_HasRest = false           -- some exported prop carries its file's pivot (pt_rest)
 
 -- texture path written into the ASE; copies the file next to the .ase when enabled
@@ -438,7 +440,7 @@ fn PTASE_WriteGeom ss node matIndex exportedSet skinData:undefined =
     )
     if meshop.getMapSupport m 1 then PTASE_WriteMapBlock ss m 1 "\t\t"
     else format "\t\t*MESH_NUMTVERTEX 0\n" to:ss
-    if meshop.getMapSupport m 0 do
+    if PTASE_WithVC and meshop.getMapSupport m 0 do
     (
         local nc = meshop.getNumMapVerts m 0
         format "\t\t*MESH_NUMCVERTEX %\n\t\t*MESH_CVERTLIST {\n" nc to:ss
@@ -498,8 +500,9 @@ fn PTASE_WriteLight ss node =
 )
 
 -- includeHidden: also hidden objects (a map's collision walls sit on a hidden layer and the game needs them)
-fn PTASE_Export path nodes:undefined copyTextures:true skeleton:true anim:#auto includeHidden:false =
+fn PTASE_Export path nodes:undefined copyTextures:true skeleton:true anim:#auto includeHidden:false vertexColors:true lights:true =
 (
+    PTASE_WithVC = vertexColors
     PTASE_TexOutDir = if copyTextures then getFilenamePath path else undefined
     PTASE_TexCopied = Dictionary #string
     local t0 = timestamp()
@@ -507,7 +510,7 @@ fn PTASE_Export path nodes:undefined copyTextures:true skeleton:true anim:#auto 
     local helpers = try (PTASE_Compile()) catch (false)
     if nodes == undefined do nodes = if selection.count > 0 then (selection as array) else (objects as array)
     local geoms = for n in nodes where (superclassof n == GeometryClass and canConvertTo n TriMeshGeometry and (includeHidden or not n.isHidden)) collect n
-    local lights = for n in nodes where (superclassof n == Light and classof n == Omnilight) collect n
+    local omnis = for n in nodes where lights and (superclassof n == Light and classof n == Omnilight) collect n
     -- characters / monsters: skinned meshes and their skeletons (selecting a PT bone exports its skinned meshes too)
     local skinned = #(), bones = #()
     if skeleton and helpers do
@@ -574,7 +577,7 @@ fn PTASE_Export path nodes:undefined copyTextures:true skeleton:true anim:#auto 
     if bones.count > 0 do
         format "PT ASE export: % bones (% animated), % skinned meshes%\n" bones.count animated skinned.count \
             (if unassigned > 0 then (substituteString ", {1} vertices without a bone" "{1}" (unassigned as string)) else "")
-    for l in lights do PTASE_WriteLight ss l
+    for l in omnis do PTASE_WriteLight ss l
     local sw = dotNetObject "System.IO.StreamWriter" path false ((dotNetClass "System.Text.Encoding").GetEncoding 1252)
     sw.NewLine = "\r\n"
     sw.Write ((ss as string))
@@ -583,4 +586,72 @@ fn PTASE_Export path nodes:undefined copyTextures:true skeleton:true anim:#auto 
         (if copyTextures then PTASE_TexCopied.count else 0) path (timestamp() - t0)
     PTASE_TexOutDir = undefined
     true
+)
+
+-- ------------------------------------------------------------------ .smd / .smb
+-- An imported file with a scale other than 1 hangs on a scaled "<file>_root" helper: it is exported in
+-- the game's own units, so the helper is set back to 1 meanwhile.
+fn PTASE_ScaledRoots nodes =
+(
+    local r = #()
+    for n in nodes where isValidNode n do
+    (
+        local p = n
+        while p.parent != undefined do p = p.parent
+        if (getUserProp p "pt_scale") != undefined do appendIfUnique r p
+    )
+    r
+)
+
+-- Writes .ase, or the game's .smd (+ .smb) with PT_RosettaStone's converter, by the path's extension.
+-- Returns #(ok, text): what was written and the notes, or why not.
+global PTASE_Converter, PTASE_ConverterLang
+fn PTASE_ExportFile path nodes:undefined copyTextures:true skeleton:true anim:#auto includeHidden:false vertexColors:true lights:true =
+(
+    local smd = toLower (getFilenameType path) == ".smd"
+    if smd and (PTASE_Converter == undefined or not doesFileExist PTASE_Converter) do
+        return #(false, "Exporting .smd needs the converter of PT_RosettaStone.exe: install the plug-in again from that window.")
+    if nodes == undefined do nodes = if selection.count > 0 then (selection as array) else (objects as array)
+    local ase = path, dir = undefined
+    if smd do
+    (
+        dir = pathConfig.appendPath (getDir #temp) ("PT_RosettaStone\\export_" + (((dotNetClass "System.Guid").NewGuid()).ToString()))
+        makeDir dir all:true
+        ase = pathConfig.appendPath dir (getFilenameFile path + ".ase")
+    )
+    local roots = PTASE_ScaledRoots nodes
+    local scales = for r in roots collect r.scale
+    local done = false, err = ""
+    with undo off for r in roots do r.scale = [1, 1, 1]
+    try
+    (
+        done = PTASE_Export ase nodes:nodes copyTextures:(copyTextures and not smd) skeleton:skeleton anim:anim \
+                            includeHidden:includeHidden vertexColors:vertexColors lights:lights
+    )
+    catch (err = getCurrentException())
+    with undo off for i = 1 to roots.count do roots[i].scale = scales[i]
+    local res = #(done == true, err)
+    if smd do
+    (
+        if res[1] do
+        (
+            try
+            (
+                local psi = dotNetObject "System.Diagnostics.ProcessStartInfo" PTASE_Converter
+                local lang = if PTASE_ConverterLang == undefined then "en" else PTASE_ConverterLang
+                psi.Arguments = "--export-smd \"" + ase + "\" \"" + path + "\" --lang " + lang + (if copyTextures then " --textures" else "")
+                psi.UseShellExecute = false
+                psi.CreateNoWindow = true
+                psi.RedirectStandardOutput = true
+                psi.StandardOutputEncoding = dotNetObject "System.Text.UTF8Encoding" false
+                local p = (dotNetClass "System.Diagnostics.Process").Start psi
+                local txt = p.StandardOutput.ReadToEnd()
+                p.WaitForExit()
+                res = #(p.ExitCode == 0, trimRight (substituteString txt "\r" ""))
+            )
+            catch (res = #(false, getCurrentException()))
+        )
+        try ((dotNetClass "System.IO.Directory").Delete dir true) catch ()
+    )
+    res
 )

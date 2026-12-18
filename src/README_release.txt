@@ -1,4 +1,4 @@
-PristonTale - Rosetta Stone  v1.5.0
+PristonTale - Rosetta Stone  v1.6.0
 ===================================
 
 Turns Priston Tale game files (.smd) into .ase files for 3ds Max and Blender:
@@ -17,11 +17,11 @@ QUICK START
     Monsters: char\monster\   Player armour/heads: char\tmABCD\)
    Maps are split into separate objects like the original .ase files
    (untick "Split maps into separate objects" for one mesh).
-   Keep the output folder together - the .ase files need the textures folder
+   The output is what you dropped: a file gives that one file (its .ase uses the
+   game's own textures), a folder gives that folder with its subfolders, textures
    and, for player armour/heads, the m1_motions.ase ... m8_motions.ase files.
 
-   Drop the whole game folder (or any folder with sounds, text or .inx in it)
-   and every kind of file is converted, in the game's own folder layout:
+   Every kind of file in a folder is converted:
      .smd -> .ase    .bmp/.tga -> normal images    .wav -> playable (X.bgm -> X.bgm.wav)
      .inf .ini .in .sin .msg .txt .lua -> UTF-8 text
      .inx (monster/NPC/player model info) -> the .ini/.inf/.in it was built from
@@ -32,7 +32,10 @@ QUICK START
      game's loaders read (RLE TGAs unpacked etc.). Read the "note" lines in the log:
      they name what the game would not read as you meant (unknown weapon names ...,
    too many faces in one spot of a map: older clients crash near more than 1000).
-   Keep the game's folder names (char\monster\...): the .inx stores a checksum of its path.
+   A map can have at most 65535 vertices: ENCODE merges identical ones when that
+   makes it fit, else it reports an error and writes no .smd.
+   Leave converted folders in the output folder: the program remembers where they
+   belong in the game (texture names and the .inx checksum are made from that).
 
 2. Plug-ins: the window lists 3ds Max and Blender found on this PC, with an
    Install / Update button for each. Or by hand:
@@ -43,7 +46,8 @@ QUICK START
    Import: click what you have (map as in the game, map for editing, character
    animated / T-pose / mesh only, or an animation such as m1.smb onto the character
    in the scene); .smd / .smb open directly when installed from PT_RosettaStone.exe.
-   Export: selected objects or everything, hidden collision walls included.
+   Export: selected objects or everything, hidden collision walls included, as the
+   game's .smd (+ .smb; a replaced file is kept as .bak) or as .ase.
 
 2b. Blender 4.2+
    Edit > Preferences > Get Extensions > last v (top right) > Install from Disk...
@@ -58,7 +62,9 @@ inside: convert any armour of the same class first (gives m8_motions.ase for Mar
 Artist) and keep the originals in that folder or pick the file - see the guides.
 
 3. Back into the game
-   Export with the same name as the original .smd, copy the .ase + textures into
+   Export as .smd over the original, or drop the exported .ase on ENCODE and copy
+   what it wrote. In clients that kept the game's own builder this works too: export
+   with the same name as the original .smd, copy the .ase + textures into
    the game folder, remove the old .smd (a monster with its animation in the same
    file: also its .smb), start the game. Back up first; the guides list exactly
    which files to remove for each kind of model.

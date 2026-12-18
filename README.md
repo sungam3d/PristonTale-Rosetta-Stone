@@ -11,6 +11,20 @@ and compiled model info come out as ordinary files any program reads.
 
 *(Formerly "PT SMD → ASE Converter".)*
 
+### New in 1.6.0
+
+- **Export straight to `.smd`** from 3ds Max and Blender: pick *Save as: .smd* in the export window and the game's file
+  (and a monster's `.smb`) is written right away, the same as ENCODE makes. The file it replaces is kept as `.bak`. Both
+  plug-ins have the same export window.
+- **The output is what you dropped:** one file gives that one file, a folder gives that folder with its subfolders.
+  Nothing is sorted into `char\…` / `Field\…` any more, and ENCODE still knows where the files belong in the game.
+- **Fixed:** a monster exported from 3ds Max or Blender lost its `.smb` (bones and animation) on ENCODE, and an item
+  exported from 3ds Max could be built as a map.
+- The window's text and log wrap instead of being cut off, in every language.
+- **Maps over 65 535 vertices** no longer come out scrambled: ENCODE merges identical vertices when that makes the map
+  fit, else it reports an error, names the objects past the limit and writes no `.smd`.
+- The log shows how many of the 65 535 vertices each map uses.
+
 ### New in 1.5.0
 
 - **Both ways:** ENCODE now builds edited `.ase` maps and models back into the game's `.smd` / `.smb`, as the game's
@@ -26,7 +40,7 @@ and compiled model info come out as ordinary files any program reads.
 
 ## Contents
 
-- [New in 1.5.0](#new-in-150)
+- [New in 1.6.0](#new-in-160) · [1.5.0](#new-in-150)
 - [What it does](#what-it-does)
 - [Getting started](#getting-started)
 - [DECODE: game files → readable](#decode-game-files--readable)
@@ -50,7 +64,7 @@ and compiled model info come out as ordinary files any program reads.
 | **Text** | `.ini` `.inf` `.in` `.sin` `.msg` `.txt` `.lua` … are Korean in code page 949. They come out as UTF-8, readable in any editor. |
 | **Model info** | Every compiled `.inx` (monsters, NPCs, player models) is rebuilt as the `.ini` / `.inf` / `.in` it was made from: model files, detail levels, and every animation's frames and key events. |
 | **Languages** | The window, log, notes and plug-ins in English, Korean, Chinese (simplified and traditional), Japanese, Thai, Vietnamese, Brazilian Portuguese and Spanish. The guides are in English; a browser translator turns them into any language. |
-| **3ds Max and Blender plug-ins** | Import with textures, skeletons and animation in one click (map as in the game, map for editing, character animated or in T-pose, or just a new animation onto a character); export back to `.ase` in the same layout as the developers' own files. Installed with one click. |
+| **3ds Max and Blender plug-ins** | Import with textures, skeletons and animation in one click (map as in the game, map for editing, character animated or in T-pose, or just a new animation onto a character); export back to the game's `.smd` or to `.ase` in the same layout as the developers' own files. Installed with one click. |
 | **Back to the game** | Edited maps and models (`.ase`) are built into the game's `.smd` / `.smb` the way the game's own builder does it; model info, textures, sounds and text go back into the exact forms the game reads. Checked against the game's own builds: 41 maps and 337 models of 2012, and every map and model of a current client decoded and built again. The `.inx` compiler gives byte for byte the game's own (all 2 455 `.inx` files of a current client). |
 
 <p>
@@ -80,11 +94,10 @@ The download also has an illustrated step-by-step guide for each program: `Guide
 Drop files or folders on the **DECODE** box, click it, or use **Browse file(s)… / Browse folder…** under it.
 There is nothing to choose: the window looks at what you dropped.
 
-- **The whole game folder**, or any folder with sounds, text or `.inx` in it: every kind of file is converted into the
-  output folder, in the game's own folder layout.
-- **Only `.smd` files** (a map folder, a monster): the models are converted to `.ase`, with their textures.
-- **One file** is converted straight away. For a folder the window first says what's in it and how long it will take:
-  tick *I understand, continue* and click **Convert**.
+- **One file** is converted straight away and gives that one file: `Tees.smd` → `Tees.ase`. Its textures are not copied;
+  the `.ase` points at the game's own, which both plug-ins read.
+- **A folder**, up to the whole game folder, comes out as that folder, with everything in it in the same subfolders. The
+  window first says what's in it and how long it will take: tick *I understand, continue* and click **Convert**.
 
 | Game file | Becomes |
 |---|---|
@@ -101,10 +114,10 @@ There is nothing to choose: the window looks at what you dropped.
 
 ![Sounds: the JODO header is fixed and the wave plays anywhere](docs/images/sounds.png)
 
-The output folder mirrors the game:
+Drop `Tees` and you get `Tees\`; drop the whole game folder (here `PristonTale`) and the output mirrors it:
 
 ```
-PT-Readable\
+PristonTale\
   char\monster\Tees\Tees.ase     the model, skinned and animated
   char\monster\Tees\Tees.tga     its texture, readable
   char\monster\Tees\Tees.ini     its model info, rebuilt from Tees.inx
@@ -119,7 +132,7 @@ PT-Readable\
 
 | Option | What it does |
 |---|---|
-| Copy + decrypt textures | Writes readable copies of the textures; the `.ase` points at them. Leave it ticked. |
+| Copy + decrypt textures | Writes readable copies of the textures in the folder you dropped; the `.ase` points at them. Leave it ticked. |
 | Baked vertex lighting | Keeps the game's lighting and shadows on maps. Leave it ticked: ENCODE gives the map exactly this lighting back. |
 | Stage lights | Writes a map's light points (lamps, fires) as lights. |
 | Split maps into separate objects | Cuts a map into terrain, buildings, trees… close to how the original `.ase` files were made. Untick for one mesh. |
@@ -242,9 +255,17 @@ an **Extra texture folder** you pick; the game's own scrambled textures work the
 
 ### Export
 
-**Priston Tale → Export…** in 3ds Max and Blender (Blender also **File → Export → Priston Tale (.ase)**): *Selected
-objects* or *Everything in the scene*; keep *Include hidden objects* ticked for maps, their collision walls are hidden.
-Save with the **same name as the original `.smd`**. Keep *Copy textures* ticked. Then drop the `.ase` on **ENCODE**.
+**Priston Tale → Export…** in 3ds Max and Blender (Blender also **File → Export → Priston Tale (.ase, .smd)**). Both
+have the same window:
+
+| Save as | Gives you |
+|---|---|
+| **`.smd`: the game's file** | The `.smd` (and the `.smb` of a monster with its animation), the same as ENCODE builds, with its notes and errors. A file it replaces is kept once as `.smd.bak`. *Copy textures* adds new ones in the game's form; textures already in that folder are left alone. |
+| **`.ase`: to edit or ENCODE** | The 3ds Max text format, as before. Drop it on **ENCODE** for the `.smd`. |
+
+Choose *Selected objects* or *Everything in the scene*; keep *Include hidden objects* ticked for maps, their collision
+walls are hidden. Save with the **same name as the original `.smd`**, in its own folder of the game (or of a copy):
+textures are named after that folder. Direct `.smd` export uses the converter, so install the plug-in from the window.
 
 <p>
   <img src="src/Guide/Guide_images/max_export.png" alt="The 3ds Max export window" width="30%">
@@ -260,7 +281,7 @@ uses one bone per vertex) and, for monsters, the animation. Keep the material na
 ## ENCODE: your edits → game files
 
 Drop your edited files, or the whole output folder, on the orange **ENCODE** box. The game-format files go to
-`game_format` in the output folder, in the game's folder layout:
+`game_format` in the output folder, again as you dropped them: one file as that file, a folder as that folder.
 
 | You edited | Becomes |
 |---|---|
@@ -280,9 +301,13 @@ upside-down BMPs are flipped, and wave files with extra chunks (most sound edito
 an unknown weapon, class or skill name, a `// comment` after a motion's frames, a character the Korean code page
 doesn't have, a float or 24-bit sound, or too many faces in one spot of a map.
 
-An `.ase` outside a game folder still lands in the right place: a map exported from one the converter made is named after
-it (`village2.ase` → `field\ricarten\village-2.smd`), a model goes to the game folder its textures came from. A map keeps
-the lighting the game's map had (two settings exist; the right one is picked for every map of the game).
+**A map can have at most 65 535 vertices** (the game numbers them in 16 bits); the log shows how many each map uses. Over
+that, ENCODE merges identical vertices, which looks the same in the game. If the map still doesn't fit, you get an error
+naming the objects past the limit, and no `.smd` is written.
+
+The converter remembers which game folder your converted files came from, so texture names and `.inx` checksums come out
+right although the output has no `char\monster\…` in its path. For other files it uses the folders in the path, the known
+map name, or the folder the textures came from, and says in a note when none of them fits. A map keeps the lighting the game's map had (two settings exist; the right one is picked for every map of the game).
 
 **Keep detail low where characters walk.** For walking, older clients (built on the 2012 code) take the faces of the
 few metres around a character into a list of 1000, and crash when there are more; every original map stays under that.
@@ -290,7 +315,8 @@ ENCODE warns with the place in 3ds Max coordinates: a 4096-face teapot does it, 
 
 ![Encode with notes in the log](docs/images/encode_notes.png)
 
-- Keep the game's folder names (`char\monster\Tees\…`): an `.inx` stores a checksum of its own path.
+- Keep the names of converted folders, and leave them in the output folder: an `.inx` stores a checksum of its path in the
+  game. Files you move elsewhere need the game's folder names again (`char\monster\Tees\…`).
 - Dropping the whole output folder is fine: its `_server` copy and any earlier `game_format` output are left out.
 
 ---
@@ -299,6 +325,7 @@ ENCODE warns with the place in 3ds Max coordinates: a 4096-face teapot does it, 
 
 1. **Back up** the original files.
 2. Export with the **same name** as the original `.smd` (`fore-1.ase` for `fore-1.smd`, `Tees.ase` for `Tees.smd`).
+   Exporting as `.smd` into the game's folder finishes the job here; for `.ase`, go on:
 3. Drop the `.ase` (and its textures, model info, sounds …) on **ENCODE**.
 4. Copy what ENCODE wrote into `game_format` over the game's files:
 
@@ -323,9 +350,12 @@ in clients that kept that code.
 smd2ase "<game>\Field" -o D:\PT-ASE --textures              models and maps -> .ase
 smd2ase --client "<game>" -o D:\PT-Readable                 the whole game folder (like DECODE)
 smd2ase --to-game D:\PT-Readable\char\monster\Tees -o D:\PT-Game    edited files (also .ase) -> game (like ENCODE)
+smd2ase --export-smd Tees.ase "<game>\char\monster\Tees\Tees.smd"   one .ase -> that .smd (like the plug-ins)
 smd2ase --check-inx "<game>"                                every .inx decompiles and compiles back exactly?
 smd2ase --help                                              every option
 ```
+
+`--client` and `--to-game` keep the game's folder layout; add `--as-dropped` for the window's.
 
 ---
 
@@ -335,8 +365,9 @@ smd2ase --help                                              every option
 |---|---|
 | **The Priston Tale menu is missing in 3ds Max** | Check the window shows the plug-in as installed (or that the 4 files are in `scripts\startup`), then restart 3ds Max. The macros are also under **Customize → Customize User Interface → Category "PT Tools"**. |
 | **The game crashes near something I added** | Too many faces in one spot: read the ENCODE note and use a simpler model there. |
-| **The model is white or untextured** | Keep the output folder together, or set *Extra texture folder*. Textures the game itself doesn't have are listed in `missing_textures.txt`. |
-| **A character comes in T-pose** | Check *Pose* is *Animated* and the class file (`m1_motions.ase` … `m8_motions.ase`) is next to the `.ase`. |
+| **ENCODE says a map has too many vertices** | A map holds 65 535. Weld the vertices of what you added, use simpler models, or remove something. |
+| **The model is white or untextured** | Drop the whole folder rather than one file, keep the output folder together, or set *Extra texture folder* to the game folder. Textures the game itself doesn't have are listed in `missing_textures.txt`. |
+| **A character comes in T-pose** | Check *Pose* is *Animated* and the class file (`m1.smb` … `m8.smb`, or `m1_motions.ase` … from a converted folder) is next to the file. |
 | **The add-on is missing in Blender** | Close Blender, click **Reinstall** in the window, and start Blender again. |
 | **Nothing shows after importing** | Maps sit far from the centre: zoom to everything (Shift+Ctrl+Z in 3ds Max, Home in Blender). |
 | **The game doesn't show my change** | Check the file name matches the original, the files from `game_format` replaced the game's (table above), and read the ENCODE notes. |

@@ -29,8 +29,16 @@ using System.Text;
 
 namespace PTSmd
 {
+    /// <summary>Merging a map's identical vertices: Auto = only when it would not fit otherwise.</summary>
+    public enum WeldMode { Auto, Always, Never }
+
     public class EncodeOptions
     {
+        /// <summary>Maps: merge vertices the game cannot tell apart (AseToSmd.Weld).</summary>
+        public WeldMode Weld = WeldMode.Auto;
+        /// <summary>Write a map or model with more vertices than its faces can number: the vertex numbers
+        /// wrap, so the file is broken.  Only for looking into such files.</summary>
+        public bool AllowVertexOverflow;
         /// <summary>The game folder the textures are named with, e.g. "field\\ricarten\\" (the game uses
         /// the folder it loads the .ase from).</summary>
         public string DataDir = "";
@@ -58,6 +66,7 @@ namespace PTSmd
         public int BakedObjects, ShadedObjects;
         public int BadFaces;                    // faces pointing past their object's vertices (set to its first one)
         public bool TooManyVertices, TooManyFaces;
+        public int WeldedVertices;              // identical vertices merged (AseToSmd.Weld)
         /// <summary>The most faces within reach of one spot (AseToSmd.CrowdedLimit), and where (3ds Max units).</summary>
         public int CrowdedFaces;
         public double CrowdedX, CrowdedY;
@@ -653,6 +662,7 @@ namespace PTSmd
             public List<int> TexNext = new List<int>();
             public int Left, Top, Right, Bottom;
             public List<int[]> Lights = new List<int[]>();           // type x y z range r g b
+            public List<(string name, int face)> Objects = new List<(string, int)>();   // name, first face
 
             public int AddVertex(int x, int y, int z)
             {
@@ -1154,15 +1164,22 @@ namespace PTSmd
         }
 
         /// <summary>What the .ase holds, from a quick look: a map (vertex colours or lights, no bones
-        /// or animation) or a model.  hint = the map's name in files from our tools ("PT_village-2...").</summary>
-        public static bool LooksLikeStage(string asePath, out string hint)
+        /// or animation) or a model.  hint = the map's name in files from our tools ("PT_village-2...").
+        /// gameDir: its folder in the game, if known (else its textures' one counts): char, image, weapons
+        /// and effect hold no maps.  All-white vertex colours say nothing: 3ds Max gives them to any mesh.</summary>
+        public static bool LooksLikeStage(string asePath, out string hint, string gameDir = null)
         {
             hint = null;
             bool col = false, light = false, anim = false;
             foreach (var line in File.ReadLines(asePath, Bin.Latin1))
             {
                 string t = line.TrimStart();
-                if (t.StartsWith("*MESH_NUMCVERTEX", StringComparison.Ordinal)) { if (Atoi(t.Substring(16)) > 0) col = true; }
+                if (!col && t.StartsWith("*MESH_VERTCOL", StringComparison.Ordinal))
+                {
+                    var c = t.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    for (int k = 2; k < c.Length && k < 5; k++)
+                        if (!c[k].StartsWith("1.000", StringComparison.Ordinal)) col = true;
+                }
                 else if (t.StartsWith("*LIGHTOBJECT", StringComparison.Ordinal)) light = true;
                 else if (t.StartsWith("*TM_ANIMATION", StringComparison.Ordinal) || t.StartsWith("*PHYSIQUE", StringComparison.Ordinal) ||
                          t.StartsWith("*PT_ANIMATION", StringComparison.Ordinal) || t.StartsWith("*SKIN", StringComparison.Ordinal)) anim = true;
@@ -1178,6 +1195,11 @@ namespace PTSmd
                 }
             }
             if (anim) return false;
+            if (hint == null || !Maps.ContainsKey(hint))
+            {
+                string top = (string.IsNullOrEmpty(gameDir) ? GameDirFromBitmaps(asePath) ?? "" : gameDir).Split('\\', '/')[0].ToLowerInvariant();
+                if (top == "char" || top == "image" || top == "weapons" || top == "effect") return false;
+            }
             return col || light || (hint != null && Maps.ContainsKey(hint));
         }
 
@@ -1209,6 +1231,7 @@ namespace PTSmd
             // pass 1: materials, and which objects have a mesh
             MatList ml = null;
             var objFlag = new List<bool>();
+            var objName = new List<string>();
             while (rd.Next(out string line))
             {
                 int p = 0;
@@ -1217,11 +1240,17 @@ namespace PTSmd
                 if (decode == "*GEOMOBJECT")
                 {
                     int strLevel = 0, nV = -1, nF = -1;
+                    string name = null;
                     while (true)
                     {
                         string l2 = rd.Need();
                         int q = 0;
                         string d2 = Word(l2, ref q);
+                        if (d2 == "*NODE_NAME" && name == null)
+                        {
+                            int q0 = l2.IndexOf('"'), q1 = l2.LastIndexOf('"');
+                            if (q1 > q0) name = l2.Substring(q0 + 1, q1 - q0 - 1);
+                        }
                         if (d2 == "*MESH_NUMVERTEX") nV = Atoi(Word(l2, ref q));
                         if (d2 == "*MESH_NUMFACES") nF = Atoi(Word(l2, ref q));
                         string w2 = Word(l2, ref q);
@@ -1229,6 +1258,7 @@ namespace PTSmd
                         if (d2 == "}" || w2 == "}") { strLevel--; if (strLevel < 0) break; }
                     }
                     objFlag.Add(nV != 0 && nF != 0);
+                    objName.Add(name ?? "?");
                 }
             }
             if (ml == null) throw new SmdException("the .ase has no *MATERIAL_LIST (the game needs one to build a map)");
@@ -1245,7 +1275,7 @@ namespace PTSmd
                 if (decode == "*LIGHTOBJECT") lights.Add(ReadLight(rd, own));
                 if (decode == "*GEOMOBJECT")
                 {
-                    if (obj < objFlag.Count && objFlag[obj]) { ReadGeomObject(rd, st, ml, own, opt.SinglePrecision, res); res.Objects++; }
+                    if (obj < objFlag.Count && objFlag[obj]) { st.Objects.Add((objName[obj], st.Face.Count)); ReadGeomObject(rd, st, ml, own, opt.SinglePrecision, res); res.Objects++; }
                     else
                     {
                         res.Skipped++;
@@ -1264,7 +1294,6 @@ namespace PTSmd
             }
 
             int nVertex = st.X.Count, nFace = st.Face.Count;
-            res.TooManyVertices = nVertex > 65535;                 // (faces store vertex numbers in 16 bits)
             res.TooManyFaces = !opt.WideAreas && nFace > 65535;    // (2012 area lists store face numbers in 16 bits)
 
             // area grid (SetupPolyAreas): 64-unit cells, 256 x 256 wrapping
@@ -1376,12 +1405,91 @@ namespace PTSmd
             }
             foreach (var L in lights) if ((L[0] & 0x80000) != 0) st.Lights.Add(L);
 
+            // faces store their vertex numbers in 16 bits (smSTAGE_FACE.Vertex)
+            if (opt.Weld == WeldMode.Always || (opt.Weld == WeldMode.Auto && nVertex > MaxVertices))
+            {
+                res.WeldedVertices = Weld(st, ml);
+                nVertex = st.X.Count;
+            }
+            res.TooManyVertices = nVertex > MaxVertices;
+            if (res.TooManyVertices && !opt.AllowVertexOverflow)
+                throw new SmdException(L.T("err.ase_vertices", nVertex, nVertex - MaxVertices, PastLimit(st)));
+
             Write(smdPath, st, ml, area, lastAreaListCnt, opt);
 
             res.Vertices = nVertex; res.Faces = nFace; res.TexLinks = st.TexUV.Count;
             res.Materials = ml.Mats.Count; res.Lights = lights.Count; res.DynLights = st.Lights.Count;
             res.Textures = ml.Tex.List.Count;
             return res;
+        }
+
+        /// <summary>The most vertices a map, or one object of a model, can have: its faces number them in 16 bits.</summary>
+        public const int MaxVertices = 65535;
+
+        /// <summary>Merges the vertices the game cannot tell apart and drops those no face uses; returns how
+        /// many went.  A stage vertex is a position and a colour (normals and UVs belong to the faces), so
+        /// this runs last, on the finished colours.  One more thing counts: the game moves a vertex by the
+        /// material of the face that brings it in (AddStageVertex: wind_x1:, water: ...), so a waving vertex
+        /// and a still one in the same place stay two.</summary>
+        static int Weld(StageBuild st, MatList ml)
+        {
+            int n = st.X.Count;
+            const int Unused = -1, Mixed = -2;                       // Mixed: already shared by faces that move differently
+            var motion = new int[n];
+            for (int i = 0; i < n; i++) motion[i] = Unused;
+            foreach (var f in st.Face)
+            {
+                int mv = f[3] >= 0 && f[3] < ml.Mats.Count ? ml.Mats[f[3]].I(Mat.WindMeshBottom) : 0;
+                for (int k = 0; k < 3; k++)
+                    motion[f[k]] = motion[f[k]] == Unused || motion[f[k]] == mv ? mv : Mixed;
+            }
+            var seen = new Dictionary<(int, int, int, long, int), int>(n);
+            var to = new int[n];
+            int m = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (motion[i] == Unused) continue;
+                var c = st.Col[i];
+                long col = (ushort)c[0] | (long)(ushort)c[1] << 16 | (long)(ushort)c[2] << 32 | (long)(ushort)c[3] << 48;
+                var key = (st.X[i], st.Y[i], st.Z[i], col, motion[i]);
+                if (motion[i] != Mixed && seen.TryGetValue(key, out int j)) { to[i] = j; continue; }
+                if (motion[i] != Mixed) seen.Add(key, m);
+                st.X[m] = st.X[i]; st.Y[m] = st.Y[i]; st.Z[m] = st.Z[i]; st.Col[m] = c; st.Baked[m] = st.Baked[i];
+                to[i] = m++;
+            }
+            st.X.RemoveRange(m, n - m); st.Y.RemoveRange(m, n - m); st.Z.RemoveRange(m, n - m);
+            st.Col.RemoveRange(m, n - m); st.Baked.RemoveRange(m, n - m);
+            foreach (var f in st.Face) for (int k = 0; k < 3; k++) f[k] = to[f[k]];
+            return n - m;
+        }
+
+        /// <summary>The objects with a vertex past the limit, for the message ("a, b, c ... (+12)").</summary>
+        static string PastLimit(StageBuild st)
+        {
+            var names = new List<string>();
+            for (int o = 0; o < st.Objects.Count; o++)
+            {
+                int end = o + 1 < st.Objects.Count ? st.Objects[o + 1].face : st.Face.Count;
+                for (int f = st.Objects[o].face; f < end; f++)
+                {
+                    var fc = st.Face[f];
+                    if (fc[0] < MaxVertices && fc[1] < MaxVertices && fc[2] < MaxVertices) continue;
+                    names.Add(ClientFiles.ReadText(Bin.Latin1.GetBytes(st.Objects[o].name)));       // (kept as bytes)
+                    break;
+                }
+            }
+            const int Show = 12;
+            return string.Join(", ", names.GetRange(0, Math.Min(Show, names.Count)))
+                   + (names.Count > Show ? " ... (+" + (names.Count - Show) + ")" : "");
+        }
+
+        /// <summary>A vertex or material number as the file stores it; a number that does not fit is an error,
+        /// never another vertex's number.</summary>
+        static ushort Index16(int i, EncodeOptions opt)
+        {
+            if ((i < 0 || i > 0xFFFF) && !opt.AllowVertexOverflow)
+                throw new SmdException("face index " + i + " does not fit in 16 bits");
+            return (ushort)i;
         }
 
         /// <summary>For walking, the game gathers the faces of the 2 x 2 cells around a character that
@@ -1547,7 +1655,8 @@ namespace PTSmd
             {
                 var fc = st.Face[f];
                 w.Write(0); w.Write(0);
-                w.Write((ushort)fc[0]); w.Write((ushort)fc[1]); w.Write((ushort)fc[2]); w.Write((ushort)fc[3]);
+                for (int k = 0; k < 3; k++) w.Write(Index16(fc[k], opt));
+                w.Write((ushort)fc[3]);
                 w.Write(st.FaceTex[f] >= 0 ? (uint)(PtrTexLink + st.FaceTex[f] * 32) : 0u);
                 var n = st.Normal[f];
                 w.Write(n[0]); w.Write(n[1]); w.Write(n[2]); w.Write(n[3]);

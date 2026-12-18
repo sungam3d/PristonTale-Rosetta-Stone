@@ -446,6 +446,7 @@ fn PTASE_ImportFile path opts:PTASE_Opts quiet:true =
     if abs (opts[6] - 1.0) > 1e-6 do
     (
         root = dummy name:(base + "_root") boxsize:[100,100,100]
+        setUserProp root "pt_scale" opts[6]
         mainLayer.addNode root
     )
     -- characters / monsters: skeleton first (skinning needs the bones in their bind pose)
@@ -617,6 +618,18 @@ fn PTASE_FindAse dir =
     files
 )
 
+-- Every .ase / .smd / .smb below a folder: one per name - the converted .ase before its game file, the
+-- .smd before its .smb (it brings its bones)
+fn PTASE_FindFiles dir =
+(
+    local files = #(), names = #()
+    for ext in #("*.ase", "*.smd", "*.smb") do
+        for f in getFiles (pathConfig.appendPath dir ext) do
+            if appendIfUnique names (toLower (getFilenameFile f)) do append files f
+    for sub in getDirectories (pathConfig.appendPath dir "*") do join files (PTASE_FindFiles sub)
+    files
+)
+
 -- ------------------------------------------------------------------ game files (.smd / .smb)
 -- PT_RosettaStone's installer writes PT_ASE_Config.ms next to these scripts with the path of its
 -- converter (smd2ase.exe), so game files open directly: they are converted to .ase first, with
@@ -694,7 +707,10 @@ fn PTASE_ApplyAnimation path =
 -- One choice sets everything up; "Advanced options" (closed) holds the single settings.
 global PTASE_Floater, PTASE_AdvRollout, PTASE_ExportRollout
 global PTASE_Preset = if PTASE_Preset == undefined then 1 else PTASE_Preset
-global PTASE_ExpOpts = if PTASE_ExpOpts == undefined then #(1, true, 1, true) else PTASE_ExpOpts   -- which, copy textures, animation, hidden
+global PTASE_ExpFloater, PTASE_ExpAdvRollout
+global PTASE_ExpOpts = if PTASE_ExpOpts == undefined then #(1, true, 1, true, 1) else PTASE_ExpOpts   -- which, copy textures, animation, hidden, .ase / .smd
+if PTASE_ExpOpts.count < 5 do append PTASE_ExpOpts 1
+global PTASE_ExpAdv = if PTASE_ExpAdv == undefined then #(true, true, true) else PTASE_ExpAdv         -- skeleton, vertex colours, lights
 
 rollout PTASE_AdvRollout "Advanced options" width:320
 (
@@ -835,7 +851,7 @@ rollout PTASE_Rollout "Priston Tale - Import" width:320
         if d != undefined do
         (
             PTASE_LastDir = d
-            runMany (PTASE_FindAse d)
+            runMany (PTASE_FindFiles d)
         )
     )
 )
@@ -849,37 +865,65 @@ fn PTASE_OpenImport =
 )
 
 -- ------------------------------------------------------------------ the export window
+rollout PTASE_ExpAdvRollout "Advanced options" width:320
+(
+    checkbox chkSkel "Skeleton + skin" checked:true
+    checkbox chkVC "Vertex colours" checked:true
+    checkbox chkLights "Point lights" checked:true
+    fn opts = #(chkSkel.checked, chkVC.checked, chkLights.checked)
+    on PTASE_ExpAdvRollout open do
+    (
+        chkSkel.checked = PTASE_ExpAdv[1]; chkVC.checked = PTASE_ExpAdv[2]; chkLights.checked = PTASE_ExpAdv[3]
+    )
+)
+
 rollout PTASE_ExportRollout "Priston Tale - Export" width:320
 (
     radiobuttons rdoWhich "Export:" labels:#("Selected objects", "Everything in the scene") columns:1 align:#left
+    radiobuttons rdoType "Save as:" labels:#("Editable file (.ase)", "Game file (.smd, with its .smb)") columns:1 align:#left
     checkbox chkHidden "Include hidden objects (a map's collision walls)" checked:true
-    checkbox chkCopyTex "Copy textures next to the exported .ase" checked:true
+    checkbox chkCopyTex "Copy textures next to the exported file" checked:true
     dropdownlist ddAnim "Characters: export animation" items:#("Auto (monsters yes, player armour no)", "Always", "Never") width:296
-    button btnExport "Export ASE..." width:296 height:30
-    label lblNext "Then drop the .ase on ENCODE in PT_RosettaStone.exe: it builds the game's .smd (and .smb)." align:#left width:296 height:30
+    button btnExport "Export..." width:296 height:30
+    label lblNext "" align:#left width:296 height:56
 
+    local hints = #("Then drop the .ase on ENCODE in PT_RosettaStone.exe: it builds the game's .smd (and .smb).",
+                    "Builds the game's file right away, as ENCODE does. A game file it replaces is kept as .bak; textures already in that folder are not replaced.")
+
+    on rdoType changed i do lblNext.text = hints[i]
     on PTASE_ExportRollout open do
     (
         local o = PTASE_ExpOpts
         rdoWhich.state = o[1]; chkCopyTex.checked = o[2]; ddAnim.selection = o[3]; chkHidden.checked = o[4]
+        rdoType.state = o[5]; lblNext.text = hints[o[5]]
     )
     on btnExport pressed do
     (
         local nodes = if rdoWhich.state == 1 then (selection as array) else (objects as array)
         if nodes.count == 0 do (messageBox "Nothing selected: select the objects to export, or choose 'Everything in the scene'." title:"PT ASE Export"; return ok)
-        local f = getSaveFileName caption:"Export ASE" types:"ASCII Scene Export (*.ase)|*.ase"
+        local f = getSaveFileName caption:"Export" types:(if rdoType.state == 2 then "Priston Tale (*.smd)|*.smd" else "ASCII Scene Export (*.ase)|*.ase")
         if f == undefined do return ok
-        PTASE_ExpOpts = #(rdoWhich.state, chkCopyTex.checked, ddAnim.selection, chkHidden.checked)
-        try (destroyDialog PTASE_ExportRollout) catch ()
-        PTASE_Export f nodes:nodes copyTextures:PTASE_ExpOpts[2] anim:(#(#auto, #always, #never))[PTASE_ExpOpts[3]] includeHidden:PTASE_ExpOpts[4]
-        displayTempPrompt (PTASE_Fill "PT ASE: exported to {1}" #(f)) 6000
+        PTASE_ExpOpts = #(rdoWhich.state, chkCopyTex.checked, ddAnim.selection, chkHidden.checked, rdoType.state)
+        try (PTASE_ExpAdv = PTASE_ExpAdvRollout.opts()) catch ()
+        try (closeRolloutFloater PTASE_ExpFloater) catch ()
+        local smd = toLower (getFilenameType f) == ".smd"
+        setWaitCursor()
+        local r = PTASE_ExportFile f nodes:nodes copyTextures:PTASE_ExpOpts[2] anim:(#(#auto, #always, #never))[PTASE_ExpOpts[3]] \
+                                   includeHidden:PTASE_ExpOpts[4] skeleton:PTASE_ExpAdv[1] vertexColors:PTASE_ExpAdv[2] lights:PTASE_ExpAdv[3]
+        setArrowCursor()
+        if r[2] != "" do format "%\n" r[2]
+        if not r[1] then messageBox (if smd then PTASE_Fill "The .smd was not exported:\n\n{1}" #(r[2]) else r[2]) title:"PT ASE Export"
+        else if smd then messageBox (PTASE_Fill "Exported:\n\n{1}" #(r[2])) title:"PT ASE Export" beep:false
+        else displayTempPrompt (PTASE_Fill "PT ASE: exported to {1}" #(f)) 6000
     )
 )
 
 fn PTASE_OpenExport =
 (
-    try (destroyDialog PTASE_ExportRollout) catch ()
-    createDialog PTASE_ExportRollout
+    try (closeRolloutFloater PTASE_ExpFloater) catch ()
+    PTASE_ExpFloater = newRolloutFloater "Priston Tale - Export" 340 440
+    addRollout PTASE_ExportRollout PTASE_ExpFloater
+    addRollout PTASE_ExpAdvRollout PTASE_ExpFloater rolledUp:true
 )
 
 macroScript PTASE_Import category:"PT Tools" buttonText:"PT ASE Import" tooltip:"Priston Tale ASE importer"
@@ -935,7 +979,7 @@ fn PTASE_InstallMenus =
                 if sm == undefined do continue
                 local t = it.getTitle()
                 if matchPattern t pattern:"*Import*" do PTASE_AddItem sm "PTASE_Import" "Priston Tale (.ase, .smd, .smb)..."
-                if matchPattern t pattern:"*Export*" do PTASE_AddItem sm "PTASE_ExportMacro" "Priston Tale (.ase)..."
+                if matchPattern t pattern:"*Export*" do PTASE_AddItem sm "PTASE_ExportMacro" "Priston Tale (.ase, .smd)..."
             )
         menuMan.updateMenuBar()
     )

@@ -20,6 +20,8 @@ namespace PTSmd
     {
         public string GameRoot;                 // folder containing 'Field' (auto if null)
         public string TextureOut;               // copy+decrypt textures here (null = reference in place)
+        public Func<string, string> TexturePlace;   // texture file -> its decoded copy (null = reference in place); before TextureOut
+        public bool NoAnimFile;                 // do not write the shared class animation next to the .ase
         public bool SplitCollision = true;
         public bool DropCollision = false;
         public bool SplitObjects = true;        // maps: one object per original part (false = one mesh)
@@ -1065,7 +1067,13 @@ namespace PTSmd
                     }
                 }
                 string outp;
-                if (opt.TextureDirOverride != null)
+                if (opt.TexturePlace != null)
+                {
+                    string to = src != null ? opt.TexturePlace(src) : null;
+                    if (to != null) Textures.DecodeIfNeeded(src, to);
+                    outp = to ?? src ?? Path.Combine(root, rel.Replace('/', '\\'));
+                }
+                else if (opt.TextureDirOverride != null)
                 {
                     outp = Path.Combine(opt.TextureDirOverride, (src != null ? Path.GetFileName(src) : rel.Split('/').Last()));
                     if (src != null && opt.TextureOut != null) Textures.DecodeIfNeeded(src, outp);
@@ -1580,7 +1588,7 @@ namespace PTSmd
             var sc = Build(smdPath, opt);
             ResolveTextures(sc, opt, smdPath);
             WriteAse(sc, outPath);
-            if (sc.AnimFile.Length > 0)
+            if (sc.AnimFile.Length > 0 && !opt.NoAnimFile)
             {
                 // shared class animation (m1_motions.ase ...): written once per output folder
                 string ap = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outPath)), sc.AnimFile);
