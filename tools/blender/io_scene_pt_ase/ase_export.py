@@ -648,13 +648,15 @@ _LANGS = (('ko', 'ko'), ('zh_HANT', 'zh-TW'), ('zh_TW', 'zh-TW'), ('zh', 'zh-CN'
 
 
 def export_smd(context, filepath, opts):
-    """The game's .smd (+ .smb): an .ase in a temporary folder, built by PT_RosettaStone's converter
+    """The game's .smd (+ .smb), or only the .smb, by the path's extension: an .ase in a temporary folder, built by PT_RosettaStone's converter
     (as in the 3ds Max plug-in).  Returns export_ase's result with 'log': what was written, and notes.
     Raises RuntimeError(text, value ...) with the reason when it cannot."""
     import subprocess
     import tempfile
 
     from .ase_import import converter_path
+    if filepath.lower().endswith('.smb'):                           # only the bones and their animation
+        opts.skeleton, opts.animation, opts.copy_textures = True, 'ALWAYS', False
     conv = converter_path()
     if not conv:
         raise RuntimeError("Exporting .smd needs the converter of PT_RosettaStone.exe: install the plug-in again "
@@ -671,6 +673,6 @@ def export_smd(context, filepath, opts):
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     log = p.stdout.decode('utf-8', 'replace').replace('\r', '').strip()
     if p.returncode:
-        raise RuntimeError("The .smd was not exported:\n\n{1}", log)
+        raise RuntimeError("Not exported:\n\n{1}", log)
     r['log'] = log
     return r

@@ -318,7 +318,7 @@ bones, so on their own they open in T-pose. To animate them:</p>
 <!-- ============================================================ EXPORT -->
 <h2 id="export">10. Export</h2>
 <ol class="steps">
-  <li><b>Priston Tale → Export…</b> (the same window as in 3ds Max), or <b>File → Export → Priston Tale (.ase, .smd)</b>.</li>
+  <li><b>Priston Tale → Export…</b> (the same window as in 3ds Max), or <b>File → Export → Priston Tale (.ase, .smd, .smb)</b>.</li>
   <li>Choose <b>Selected objects</b> or <b>Everything in the scene</b>. Keep <b>Include hidden objects</b> ticked for a
       map: its collision walls are in a hidden collection and the game needs them.</li>
   <li>Choose <b>Save as</b>: <b>.smd</b>, the game's file, or <b>.ase</b>, to edit further or drop on
@@ -329,6 +329,9 @@ bones, so on their own they open in T-pose. To animate them:</p>
 animation. Save it in its own folder of the game (or of a copy), because the textures are named after that folder. A file it
 replaces is kept once as <code>.smd.bak</code>, and textures already there are not touched. It needs the converter: install the
 plug-in from the PT_RosettaStone window.</div>
+<div class="note"><b>Only the animation (.smb):</b> import the character, put the animation on it (<b>Animation only</b>, for example
+<code>m1.smb</code>), change the keys, and export with <b>Save as: Animation only (.smb)</b>. A class file is used by every armour of
+that class, so keep all its bones and the full length of the timeline. The export message says when something is missing.</div>
 <div class="row">
   <figure><img src="Guide_images/blender_export_window.png" alt="Priston Tale - Export window"></figure>
   <figure><img src="Guide_images/blender_export_options.png" alt="Export options">

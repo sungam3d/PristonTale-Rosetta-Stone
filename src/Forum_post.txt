@@ -3,7 +3,7 @@
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/window.png[/IMG]
 
-[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.6.1 <<[/URL][/B][/SIZE]
+[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.6.2 <<[/URL][/B][/SIZE]
 Windows 10/11, nothing to install - free and open source (MIT)
 [I](formerly "PT SMD -> ASE Converter")[/I][/CENTER]
 
@@ -68,7 +68,7 @@ The window finds every 3ds Max (2020+) and Blender (4.2+) on your PC and shows I
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/plugins_panel.png[/IMG]
 
-Import in 3ds Max: [B]Priston Tale -> Import[/B], click what you have - map as in the game, map for editing, character animated / T-pose / mesh only, or just an animation (m1.smb ...) onto the character in the scene. The game's .smd / .smb open directly. Blender: [B]File -> Import -> Priston Tale / 3ds Max ASE[/B]. Characters and monsters come in animated: pick a motion from the PT Motions list (3ds Max) or the PT tab (N panel, Blender) and press play. Export ([B]Priston Tale -> Export[/B], the same window in both) as the game's .smd (+ .smb) straight away - the file it replaces is kept as .bak - or as .ase.
+Import in 3ds Max: [B]Priston Tale -> Import[/B], click what you have - map as in the game, map for editing, character animated / T-pose / mesh only, or just an animation (m1.smb ...) onto the character in the scene. The game's .smd / .smb open directly. Blender: [B]File -> Import -> Priston Tale / 3ds Max ASE[/B]. Characters and monsters come in animated: pick a motion from the PT Motions list (3ds Max) or the PT tab (N panel, Blender) and press play. Export ([B]Priston Tale -> Export[/B], the same window in both) as the game's .smd (+ .smb) straight away - the file it replaces is kept as .bak -, only the animation as .smb, or as .ase.
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/src/Guide/Guide_images/max_import.png[/IMG]
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/src/Guide/Guide_images/max_export.png[/IMG]

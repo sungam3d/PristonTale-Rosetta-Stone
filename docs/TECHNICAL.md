@@ -404,7 +404,7 @@ Map or model: an `.ase` is a map when it has vertex colours or a light and no an
 colours don't count (3ds Max reports that channel on any mesh), and nothing under `char`, `image`, `weapons` or `effect`
 is a map.
 
-## Status (v1.6.1)
+## Status (v1.6.2)
 
 Done and verified (see `src\README_SOURCE.md` for the check list):
 1. Converter (C# exe + Python reference, byte-identical): skeleton lookup (`.inx`/`.ini` → class skeleton from the file

@@ -13,6 +13,7 @@
     Children of unselected parents are exported (unlike the stock exporter).
 
     Usage:  PTASE_ExportFile @"C:\out\map.smd"            -- .smd (+ .smb) or .ase, by the extension
+            PTASE_ExportFile @"C:\out\m1.smb"             -- only the bones and their animation
             PTASE_Export @"C:\out\map.ase"                -- selection (or everything if nothing selected)
             PTASE_Export @"C:\out\map.ase" nodes:#($Box01)
 */
@@ -608,7 +609,9 @@ fn PTASE_ScaledRoots nodes =
 global PTASE_Converter, PTASE_ConverterLang
 fn PTASE_ExportFile path nodes:undefined copyTextures:true skeleton:true anim:#auto includeHidden:false vertexColors:true lights:true =
 (
-    local smd = toLower (getFilenameType path) == ".smd"
+    local smb = toLower (getFilenameType path) == ".smb"                  -- only the bones and their animation
+    local smd = smb or toLower (getFilenameType path) == ".smd"
+    if smb do (skeleton = true; anim = #always; copyTextures = false)
     if smd and (PTASE_Converter == undefined or not doesFileExist PTASE_Converter) do
         return #(false, "Exporting .smd needs the converter of PT_RosettaStone.exe: install the plug-in again from that window.")
     if nodes == undefined do nodes = if selection.count > 0 then (selection as array) else (objects as array)

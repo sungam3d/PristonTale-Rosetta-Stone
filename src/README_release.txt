@@ -1,4 +1,4 @@
-PristonTale - Rosetta Stone  v1.6.1
+PristonTale - Rosetta Stone  v1.6.2
 ===================================
 
 Turns Priston Tale game files (.smd) into .ase files for 3ds Max and Blender:
@@ -47,7 +47,8 @@ QUICK START
    animated / T-pose / mesh only, or an animation such as m1.smb onto the character
    in the scene); .smd / .smb open directly when installed from PT_RosettaStone.exe.
    Export: selected objects or everything, hidden collision walls included, as the
-   game's .smd (+ .smb; a replaced file is kept as .bak) or as .ase.
+   game's .smd (+ .smb; a replaced file is kept as .bak), only the animation as
+   .smb, or as .ase.
 
 2b. Blender 4.2+
    Edit > Preferences > Get Extensions > last v (top right) > Install from Disk...

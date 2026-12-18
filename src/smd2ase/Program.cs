@@ -52,7 +52,8 @@ back to the game:
   --inx-layout 120        write .inx for 2012 clients (default 172: later clients)
   --export-smd IN.ase OUT.smd [--textures]
                           one .ase -> the .smd (+ .smb) named, as the 3ds Max and Blender
-                          plug-ins do; a replaced file is kept as .bak
+                          plug-ins do; a replaced file is kept as .bak.  OUT.smb: only
+                          the bones and their animation
   --as-dropped            with --client / --to-game: lay the output out as the window does - a file
                           gives just that file, a folder gives that folder with its subfolders
   --encode-textures DIR   scramble every plain .bmp/.tga under DIR in place

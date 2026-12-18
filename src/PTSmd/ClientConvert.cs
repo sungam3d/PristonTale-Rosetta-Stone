@@ -700,6 +700,7 @@ namespace PTSmd
             outSmd = Path.GetFullPath(outSmd);
             string folder = Path.GetDirectoryName(outSmd), name = Path.GetFileNameWithoutExtension(outSmd);
             var notes = new List<string>();
+            if (outSmd.EndsWith(".smb", StringComparison.OrdinalIgnoreCase)) { ExportSmb(ase, outSmd, onLog); return; }
             bool stage = AseToSmd.LooksLikeStage(ase, out string hint, Path.GetDirectoryName(GameRel(outSmd)));
             if (File.Exists(outSmd))                                      // (what it replaces says it for certain)
             {
@@ -762,6 +763,44 @@ namespace PTSmd
             }
             if (copied + there > 0) onLog?.Invoke("OK   " + L.T("exp.textures", copied, there), true);
             if (lost > 0) notes.Add(L.T("note.exp_texlost", lost));
+            foreach (var n in notes) onLog?.Invoke(L.T("log.note", name, n), false);
+        }
+
+        /// <summary>Only the bones and their animation, as the .smb named (a monster's, or a class file m1.smb ...).
+        /// What the file it replaces had and this one lacks - bones, length - is noted: other models use it.</summary>
+        static void ExportSmb(string ase, string outSmb, Action<string, bool> onLog)
+        {
+            string name = Path.GetFileName(outSmb);
+            AseToSmd.ModelParts(ase, out bool bones, out _, out _);
+            if (!bones || !AseToSmd.HasBoneAnimation(ase)) throw new SmdException(L.T("err.exp_noanim"));
+            string tmp = Path.Combine(Path.GetTempPath(), "PT_RosettaStone", "build_" + Guid.NewGuid().ToString("N"));
+            var notes = new List<string>();
+            try
+            {
+                Directory.CreateDirectory(tmp);
+                string built = Path.Combine(tmp, name);
+                AseToSmd.Model(ase, null, built, new EncodeOptions());
+                var now = new Model(built);
+                if (File.Exists(outSmb))
+                {
+                    Model old = null;
+                    try { old = new Model(outSmb); } catch (Exception) { }         // (not a game file)
+                    if (old != null)
+                    {
+                        var have = new HashSet<string>(now.Objects.Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
+                        var gone = old.Objects.Select(o => o.Name).Where(n => !have.Contains(n)).ToList();
+                        if (gone.Count > 0) notes.Add(L.T("note.smb_bones", gone.Count, string.Join(", ", gone.Take(5)) + (gone.Count > 5 ? " ..." : "")));
+                        int a = now.LastFrameTicks() / 160, b = old.LastFrameTicks() / 160;
+                        if (a < b) notes.Add(L.T("note.smb_short", a, b));
+                    }
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(outSmb));
+                bool kept = File.Exists(outSmb) && !File.Exists(outSmb + ".bak");
+                if (kept) File.Copy(outSmb, outSmb + ".bak");
+                File.Copy(built, outSmb, true);
+                onLog?.Invoke("OK   " + name + (kept ? "  (" + L.T("exp.kept", name + ".bak") + ")" : ""), true);
+            }
+            finally { try { Directory.Delete(tmp, true); } catch (Exception) { } }
             foreach (var n in notes) onLog?.Invoke(L.T("log.note", name, n), false);
         }
 

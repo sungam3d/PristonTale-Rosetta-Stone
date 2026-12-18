@@ -11,6 +11,11 @@ and compiled model info come out as ordinary files any program reads.
 
 *(Formerly "PT SMD → ASE Converter".)*
 
+### New in 1.6.2
+
+- **Export only the animation as `.smb`** from 3ds Max and Blender (*Save as: Animation only*): a monster's, or a class
+  file such as `m1.smb`. Importing `.smb` works as before (*Animation only*, onto the character in the scene).
+
 ### New in 1.6.1
 
 - **3ds Max:** old *Priston Tale* entries left in the File → Import / Export menus by earlier versions are removed, and
@@ -45,7 +50,7 @@ and compiled model info come out as ordinary files any program reads.
 
 ## Contents
 
-- [New in 1.6.1](#new-in-161) · [1.6.0](#new-in-160) · [1.5.0](#new-in-150)
+- [New in 1.6.2](#new-in-162) · [1.6.1](#new-in-161) · [1.6.0](#new-in-160) · [1.5.0](#new-in-150)
 - [What it does](#what-it-does)
 - [Getting started](#getting-started)
 - [DECODE: game files → readable](#decode-game-files--readable)
@@ -260,12 +265,13 @@ an **Extra texture folder** you pick; the game's own scrambled textures work the
 
 ### Export
 
-**Priston Tale → Export…** in 3ds Max and Blender (Blender also **File → Export → Priston Tale (.ase, .smd)**). Both
+**Priston Tale → Export…** in 3ds Max and Blender (Blender also **File → Export → Priston Tale (.ase, .smd, .smb)**). Both
 have the same window:
 
 | Save as | Gives you |
 |---|---|
 | **`.smd`: the game's file** | The `.smd` (and the `.smb` of a monster with its animation), the same as ENCODE builds, with its notes and errors. A file it replaces is kept once as `.smd.bak`. *Copy textures* adds new ones in the game's form; textures already in that folder are left alone. |
+| **`.smb`: animation only** | Only the bones and their animation: a monster's `.smb`, or a class file such as `m1.smb`, which every armour of that class uses. Keep the whole skeleton and the full length of the timeline: the log says when the file it replaces had more bones or frames. |
 | **`.ase`: to edit or ENCODE** | The 3ds Max text format, as before. Drop it on **ENCODE** for the `.smd`. |
 
 Choose *Selected objects* or *Everything in the scene*; keep *Include hidden objects* ticked for maps, their collision
