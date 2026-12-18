@@ -1,4 +1,4 @@
-PristonTale - Rosetta Stone  v1.6.0
+PristonTale - Rosetta Stone  v1.6.1
 ===================================
 
 Turns Priston Tale game files (.smd) into .ase files for 3ds Max and Blender:

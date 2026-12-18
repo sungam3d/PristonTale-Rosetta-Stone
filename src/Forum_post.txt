@@ -3,7 +3,7 @@
 
 [IMG]https://raw.githubusercontent.com/sungam3d/PristonTale-Rosetta-Stone/main/docs/images/window.png[/IMG]
 
-[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.6.0 <<[/URL][/B][/SIZE]
+[SIZE=5][B][URL=https://github.com/sungam3d/PristonTale-Rosetta-Stone/releases/latest]>> Download v1.6.1 <<[/URL][/B][/SIZE]
 Windows 10/11, nothing to install - free and open source (MIT)
 [I](formerly "PT SMD -> ASE Converter")[/I][/CENTER]
 

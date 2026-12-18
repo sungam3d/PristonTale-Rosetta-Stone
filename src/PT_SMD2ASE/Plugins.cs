@@ -318,6 +318,17 @@ namespace PT_SMD2ASE
 
         static bool Running(string processName) => Process.GetProcessesByName(processName).Length > 0;
 
+        /// <summary>Delete the plug-in's files of any earlier version from a startup folder (only ours: PT_ASE_*).</summary>
+        static void RemoveOld(string dir)
+        {
+            if (!Directory.Exists(dir)) return;
+            foreach (var f in Directory.GetFiles(dir, "PT_ASE_*"))
+            {
+                string x = Path.GetExtension(f).ToLowerInvariant();
+                if (x == ".ms" || x == ".mse" || x == ".cs") File.Delete(f);
+            }
+        }
+
         static (bool, string) InstallMax(PluginTarget t)
         {
             string src = MaxSource;
@@ -325,10 +336,10 @@ namespace PT_SMD2ASE
             var targets = new List<string>();
             bool inSystem = File.Exists(Path.Combine(t.SystemStartup, MaxFiles[0]));
             if (inSystem) targets.Add(t.SystemStartup);                                   // update the old copy where it is
-            // the user's own folders: copies already there are updated; without a system copy, every
-            // language folder Max made gets one (Max started in that language reads only its own)
+            // without a system copy, every language folder Max made gets one (Max started in that language
+            // reads only its own); with one, copies in the user's folders are removed: Max would load both
             foreach (var u in t.UserStartups)
-                if (File.Exists(Path.Combine(u, MaxFiles[0])) || !inSystem) targets.Add(u);
+                if (!inSystem) targets.Add(u);
             // the files in the window's language, ready to copy (also for a copy with administrator rights)
             string staged = Path.Combine(Path.GetTempPath(), "pt_max_plugin_" + L.Current);
             var files = MaxFiles.ToList();
@@ -353,6 +364,7 @@ namespace PT_SMD2ASE
                 try
                 {
                     Directory.CreateDirectory(dir);
+                    RemoveOld(dir);
                     foreach (var f in files) File.Copy(Path.Combine(staged, f), Path.Combine(dir, f), true);
                 }
                 catch (UnauthorizedAccessException)
@@ -372,6 +384,9 @@ namespace PT_SMD2ASE
                 }
                 catch (Exception e) { return (false, t.Name + ": " + e.Message); }
             }
+            if (inSystem && MaxFiles.All(f => SameAsInstalled(src, f, t.SystemStartup)))
+                foreach (var u in t.UserStartups)
+                    try { RemoveOld(u); } catch (Exception e) { return (false, t.Name + ": " + e.Message); }
             CheckMax(t);
             if (!t.UpToDate) return (false, L.T("inst.not_copied", t.Name, string.Join(L.T("inst.and"), targets)));
             string after = L.T(Running("3dsmax") ? "inst.max_restart" : "inst.max_start");

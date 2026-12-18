@@ -11,6 +11,11 @@ and compiled model info come out as ordinary files any program reads.
 
 *(Formerly "PT SMD → ASE Converter".)*
 
+### New in 1.6.1
+
+- **3ds Max:** old *Priston Tale* entries left in the File → Import / Export menus by earlier versions are removed, and
+  the installer deletes the old plug-in files before it copies the new ones.
+
 ### New in 1.6.0
 
 - **Export straight to `.smd`** from 3ds Max and Blender: pick *Save as: .smd* in the export window and the game's file
@@ -40,7 +45,7 @@ and compiled model info come out as ordinary files any program reads.
 
 ## Contents
 
-- [New in 1.6.0](#new-in-160) · [1.5.0](#new-in-150)
+- [New in 1.6.1](#new-in-161) · [1.6.0](#new-in-160) · [1.5.0](#new-in-150)
 - [What it does](#what-it-does)
 - [Getting started](#getting-started)
 - [DECODE: game files → readable](#decode-game-files--readable)

@@ -15,7 +15,7 @@ Priston Tale menu and File > Export > Priston Tale (.ase, .smd)
 bl_info = {
     "name": "Priston Tale ASE Import/Export",
     "author": "sungam3d",
-    "version": (1, 6, 0),
+    "version": (1, 6, 1),
     "blender": (4, 2, 0),
     "location": "Priston Tale menu, File > Import / Export > Priston Tale",
     "description": "Import and export 3ds Max ASCII Scene Export (.ase) files for Priston Tale, "

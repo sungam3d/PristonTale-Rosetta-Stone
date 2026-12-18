@@ -1,4 +1,4 @@
-# PristonTale - Rosetta Stone: source code (v1.6.0)
+# PristonTale - Rosetta Stone: source code (v1.6.1)
 
 Everything needed to rebuild the release:
 - the converter, in C# (shipped) and in Python (reference);

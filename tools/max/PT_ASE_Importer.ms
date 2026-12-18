@@ -944,13 +944,30 @@ macroScript PTASE_Motions category:"PT Tools" buttonText:"PT Motions" tooltip:"P
 -- ------------------------------------------------------------------ menus
 -- A "Priston Tale" menu in the main menu bar, and the importer / exporter under File > Import and
 -- File > Export (3ds Max 2020-2024 menus; newer versions keep the macros under PT Tools).
-fn PTASE_AddItem menu macro title =
+-- 3ds Max saves its menus, with the entries of every earlier version of this plug-in (other titles,
+-- other languages).  Ours are the ones matching patterns: if they are not exactly items
+-- (#(#(macro, title), ...)), they are removed and added new.  All other entries stay as they are.
+fn PTASE_SetItems menu patterns items =
 (
-    for i = 1 to menu.numItems() do if (menu.getItem i).getTitle() == title do return false
-    local it = menuMan.createActionItem macro "PT Tools"
-    it.setTitle title
-    it.setUseCustomTitle true
-    menu.addItem it -1
+    local ours = #()
+    for i = 1 to menu.numItems() do
+    (
+        local t = (menu.getItem i).getTitle()
+        local mine = false
+        for p in patterns where matchPattern t pattern:p do mine = true
+        if mine do append ours #(i, t)
+    )
+    local same = ours.count == items.count
+    if same do for k = 1 to items.count where ours[k][2] != items[k][2] do same = false
+    if same do return false
+    for k = ours.count to 1 by -1 do menu.removeItemByPosition ours[k][1]
+    for x in items do
+    (
+        local it = menuMan.createActionItem x[1] "PT Tools"
+        it.setTitle x[2]
+        it.setUseCustomTitle true
+        menu.addItem it -1
+    )
     true
 )
 
@@ -966,9 +983,7 @@ fn PTASE_InstallMenus =
             local sub = menuMan.createSubMenuItem "Priston Tale" pt
             main.addItem sub (main.numItems() + 1)
         )
-        PTASE_AddItem pt "PTASE_Import" "Import..."
-        PTASE_AddItem pt "PTASE_ExportMacro" "Export..."
-        PTASE_AddItem pt "PTASE_Motions" "Motions..."
+        PTASE_SetItems pt #("*") #(#("PTASE_Import", "Import..."), #("PTASE_ExportMacro", "Export..."), #("PTASE_Motions", "Motions..."))
         -- File > Import / File > Export
         local file = menuMan.findMenu "&File"
         if file != undefined do
@@ -978,8 +993,8 @@ fn PTASE_InstallMenus =
                 local sm = it.getSubMenu()
                 if sm == undefined do continue
                 local t = it.getTitle()
-                if matchPattern t pattern:"*Import*" do PTASE_AddItem sm "PTASE_Import" "Priston Tale (.ase, .smd, .smb)..."
-                if matchPattern t pattern:"*Export*" do PTASE_AddItem sm "PTASE_ExportMacro" "Priston Tale (.ase, .smd)..."
+                if matchPattern t pattern:"*Import*" do PTASE_SetItems sm #("Priston Tale (*", "PT ASE *") #(#("PTASE_Import", "Priston Tale (.ase, .smd, .smb)..."))
+                if matchPattern t pattern:"*Export*" do PTASE_SetItems sm #("Priston Tale (*", "PT ASE *") #(#("PTASE_ExportMacro", "Priston Tale (.ase, .smd)..."))
             )
         menuMan.updateMenuBar()
     )
