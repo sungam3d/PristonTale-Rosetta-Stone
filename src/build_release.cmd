@@ -40,8 +40,8 @@ copy /y "%~dp0Guide\Guide_Blender.html" "%OUT%\" >nul || goto :fail
 copy /y "%~dp0Forum_post.txt" "%OUT%\" >nul || goto :fail
 xcopy /q /y "%~dp0Guide\Guide_images\*" "%OUT%\Guide_images\" >nul || goto :fail
 
-rem source (no build output, caches or game data)
-robocopy "%~dp0." "%OUT%\Source\src" /E /XD bin obj .vs __pycache__ /XF *.user *.suo >nul
+rem source (no build output, caches or game data; the guide images are in Guide_images\ already)
+robocopy "%~dp0." "%OUT%\Source\src" /E /XD bin obj .vs __pycache__ Guide_images /XF *.user *.suo >nul
 if errorlevel 8 goto :fail
 robocopy "%ROOT%\tools" "%OUT%\Source\tools" /E /XD dist __pycache__ /XF *.pyc >nul
 if errorlevel 8 goto :fail
